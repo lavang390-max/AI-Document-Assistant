@@ -25,11 +25,12 @@ import { api } from '../api';
 
 interface AdminViewProps {
   currentUser: User;
+  tab: AdminTab;
   onToast: (type: 'success' | 'error' | 'info', text: string) => void;
   onConfigChanged: () => void;
 }
 
-type AdminTab = 'overview' | 'users' | 'documents' | 'ai';
+export type AdminTab = 'overview' | 'users' | 'documents' | 'ai';
 
 const formatBytes = (bytes: number) => {
   if (!bytes) return '0 B';
@@ -53,8 +54,7 @@ const formatDate = (iso?: string | null) => {
 const THINKING_LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
 const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
 
-export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onConfigChanged }) => {
-  const [tab, setTab] = useState<AdminTab>('overview');
+export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast, onConfigChanged }) => {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [documents, setDocuments] = useState<AdminDocument[]>([]);
@@ -141,7 +141,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
       title: nextRole === 'ROLE_ADMIN' ? 'Cấp quyền quản trị' : 'Thu hồi quyền quản trị',
       message:
         nextRole === 'ROLE_ADMIN'
-          ? `Cấp quyền quản trị cho "${u.username}"? Người này sẽ xem được toàn bộ người dùng, tài liệu và đổi cấu hình AI.`
+          ? `Cấp quyền quản trị cho "${u.username}"? Tài khoản này sẽ chỉ dùng để quản trị hệ thống (xem người dùng, tài liệu, đổi cấu hình AI) và không còn dùng được chức năng tải tài liệu / hỏi đáp cho tới khi bị thu hồi quyền.`
           : `Thu hồi quyền quản trị của "${u.username}"?`,
       action: () =>
         runAction(u.id, async () => {
@@ -204,12 +204,22 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
     }
   };
 
-  const handleSaveKey = async () => {
+  const handleClearKey = () => {
+    setConfirm({
+      title: 'Xóa Google Gemini API Key',
+      message: 'Xóa API Key đang dùng? Hệ thống sẽ chuyển sang chế độ Offline (chỉ trích xuất đoạn văn, không tổng hợp câu trả lời bằng AI) cho tới khi nhập key mới.',
+      action: () => saveKey(''),
+    });
+  };
+
+  const handleSaveKey = () => saveKey(apiKey.trim());
+
+  const saveKey = async (value: string) => {
     setIsSavingKey(true);
     try {
-      await api.updateApiKey(apiKey.trim());
+      await api.updateApiKey(value);
       setApiKey('');
-      onToast('success', apiKey.trim() ? 'Đã cập nhật Google Gemini API Key.' : 'Đã xóa API Key, hệ thống chuyển sang chế độ Offline.');
+      onToast('success', value ? 'Đã cập nhật Google Gemini API Key.' : 'Đã xóa API Key, hệ thống chuyển sang chế độ Offline.');
       onConfigChanged();
       await loadAll();
     } catch (e: any) {
@@ -269,23 +279,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
-                  tab === t.id ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-                }`}
-              >
-                {t.icon}
-                <span>{t.label}</span>
-                {t.count !== undefined && (
-                  <span className={`text-[10px] px-1.5 rounded-full ${tab === t.id ? 'bg-slate-950/20' : 'bg-slate-800'}`}>{t.count}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          <span className="text-xs text-slate-400 hidden md:inline">
+            {tabs.find((t) => t.id === tab)?.label}
+            {tabs.find((t) => t.id === tab)?.count !== undefined ? ` (${tabs.find((t) => t.id === tab)?.count})` : ''}
+          </span>
           <button
             onClick={loadAll}
             disabled={isLoading}
@@ -655,7 +652,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Dán API Key mới (để trống rồi lưu = xóa key, chuyển sang Offline)"
+                placeholder="Dán API Key mới để thay thế key hiện tại"
                 autoComplete="off"
                 className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-amber-500 font-mono"
               />
@@ -665,7 +662,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleSaveKey}
-                  disabled={isSavingKey}
+                  disabled={isSavingKey || !apiKey.trim()}
                   className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isSavingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -679,6 +676,16 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, onToast, onCo
                   {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
                   <span>{isTesting ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}</span>
                 </button>
+                {stats.ai.geminiConfigured && (
+                  <button
+                    onClick={handleClearKey}
+                    disabled={isSavingKey}
+                    className="ml-auto px-3 py-2 rounded-xl text-rose-300 hover:bg-rose-500/10 text-xs font-medium flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xóa API Key</span>
+                  </button>
+                )}
               </div>
               {testResult && (
                 <div

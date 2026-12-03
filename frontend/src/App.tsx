@@ -7,6 +7,7 @@ import { ChunksModal } from './components/ChunksModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
 import { AdminView } from './components/AdminView';
+import type { AdminTab } from './components/AdminView';
 import type {
   DocumentMetadata,
   ChatMessage,
@@ -16,7 +17,7 @@ import type {
   ChatMode,
   Conversation
 } from './types';
-import { api } from './api';
+import { api, AUTH_EXPIRED_EVENT } from './api';
 
 interface ToastState {
   type: 'success' | 'error' | 'info';
@@ -25,6 +26,7 @@ interface ToastState {
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<'chat' | 'docs' | 'admin'>('chat');
+  const [adminTab, setAdminTab] = useState<AdminTab>('overview');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -70,7 +72,7 @@ export const App: React.FC = () => {
       .then((user) => {
         setCurrentUser(user);
         localStorage.setItem('ai_doc_user', JSON.stringify(user));
-        loadUserData();
+        loadUserData(user);
       })
       .catch(() => {
         api.logout();
@@ -81,10 +83,36 @@ export const App: React.FC = () => {
       });
   }, []);
 
-  const loadUserData = () => {
+  // Phiên đăng nhập hết hạn / tài khoản bị xóa: mọi API trả 401 -> quay về màn hình đăng nhập
+  useEffect(() => {
+    const onExpired = () => {
+      if (!localStorage.getItem('ai_doc_token')) return;
+      abortActiveStream();
+      api.logout();
+      setCurrentUser(null);
+      setDocuments([]);
+      setConversations([]);
+      setMessages([]);
+      setSelectedDocId('');
+      setActiveConversationId(null);
+      showToast('error', 'Phiên đăng nhập đã hết hạn hoặc tài khoản không còn tồn tại. Vui lòng đăng nhập lại.');
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tài khoản quản trị chỉ dùng trang quản trị: không tải tài liệu / hội thoại cá nhân
+  const loadUserData = (user: User) => {
+    loadStatus();
+    if (user.role === 'ROLE_ADMIN') {
+      setCurrentTab('admin');
+      setAdminTab('overview');
+      return;
+    }
+    setCurrentTab('chat');
     loadDocuments();
     loadConversations();
-    loadStatus();
   };
 
   const loadDocuments = async () => {
@@ -127,8 +155,10 @@ export const App: React.FC = () => {
   const handleSelectConversation = (conv: Conversation) => {
     abortActiveStream();
     setActiveConversationId(conv.id);
-    setSelectedDocId(conv.documentId || '');
-    setMessages(conv.messages || []);
+    // Tài liệu gắn với hội thoại có thể đã bị xóa -> quay về phạm vi "Tất cả tài liệu"
+    const docStillExists = conv.documentId && documents.some((d) => d.id === conv.documentId);
+    setSelectedDocId(docStillExists ? conv.documentId! : '');
+    setMessages((conv.messages || []).map((m) => ({ ...m, isStreaming: false })));
   };
 
   // Start New Conversation
@@ -328,13 +358,28 @@ export const App: React.FC = () => {
       setIsAuthModalOpen(true);
       return;
     }
-    await api.uploadDocument(file);
+    const uploaded = await api.uploadDocument(file);
     await loadDocuments();
     await loadStatus();
     showToast('success', `Đã tải lên và lập chỉ mục "${file.name}".`);
-    setTimeout(() => {
-      loadDocuments();
-    }, 3000);
+    pollDocumentInsights(uploaded.id);
+  };
+
+  // Tóm tắt & câu hỏi gợi ý được AI sinh ở nền sau khi upload: kiểm tra lại vài lần cho tới khi có
+  const pollDocumentInsights = (docId: string, attempt = 0) => {
+    if (attempt >= 12) return;
+    window.setTimeout(async () => {
+      try {
+        const docs = await api.getDocuments();
+        setDocuments(docs);
+        const doc = docs.find((d) => d.id === docId);
+        if (doc && (!doc.summary || doc.summary.startsWith('Đã đánh chỉ mục'))) {
+          pollDocumentInsights(docId, attempt + 1);
+        }
+      } catch {
+        // bỏ qua, lần tải trang sau sẽ cập nhật
+      }
+    }, 4000);
   };
 
   const handleDeleteDocument = async (id: string) => {
@@ -359,8 +404,7 @@ export const App: React.FC = () => {
   const handleAuthSuccess = (user: User, action: 'login' | 'register') => {
     setCurrentUser(user);
     setIsAuthModalOpen(false);
-    setCurrentTab('chat');
-    loadUserData();
+    loadUserData(user);
     showToast(
       'success',
       action === 'register'
@@ -405,6 +449,8 @@ export const App: React.FC = () => {
     );
   }
 
+  const isAdmin = currentUser.role === 'ROLE_ADMIN';
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-slate-950 font-sans text-slate-100 select-none">
       {/* Toast Banner */}
@@ -440,6 +486,8 @@ export const App: React.FC = () => {
       <Sidebar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
+        adminTab={adminTab}
+        setAdminTab={setAdminTab}
         documents={documents}
         selectedDocId={selectedDocId}
         setSelectedDocId={setSelectedDocId}
@@ -457,7 +505,16 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 flex overflow-hidden">
-        {currentTab === 'chat' && (
+        {isAdmin && (
+          <AdminView
+            currentUser={currentUser}
+            tab={adminTab}
+            onToast={showToast}
+            onConfigChanged={loadStatus}
+          />
+        )}
+
+        {!isAdmin && currentTab === 'chat' && (
           <ChatView
             messages={messages}
             onSendMessage={handleSendMessage}
@@ -475,15 +532,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {currentTab === 'admin' && currentUser.role === 'ROLE_ADMIN' && (
-          <AdminView
-            currentUser={currentUser}
-            onToast={showToast}
-            onConfigChanged={loadStatus}
-          />
-        )}
-
-        {currentTab === 'docs' && (
+        {!isAdmin && currentTab === 'docs' && (
           <DocumentView
             documents={documents}
             onUpload={handleUploadDocument}

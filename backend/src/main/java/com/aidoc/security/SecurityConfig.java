@@ -39,6 +39,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/config/api-key", "/api/config/model").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Tài khoản quản trị chỉ dùng để quản trị hệ thống: không tải tài liệu, không hỏi đáp
+                        .requestMatchers("/api/chat/**", "/api/documents/**", "/api/conversations/**").hasRole("USER")
                         .requestMatchers(
                                 "/",
                                 "/index.html",
@@ -55,7 +57,14 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> writeJsonError(res, 401, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."))
-                        .accessDeniedHandler((req, res, e) -> writeJsonError(res, 403, "Bạn không có quyền thực hiện thao tác này (yêu cầu quyền quản trị).")))
+                        .accessDeniedHandler((req, res, e) -> {
+                            String uri = req.getRequestURI();
+                            boolean userFeature = uri.startsWith("/api/chat") || uri.startsWith("/api/documents")
+                                    || uri.startsWith("/api/conversations");
+                            writeJsonError(res, 403, userFeature
+                                    ? "Tài khoản quản trị viên chỉ dùng để quản trị hệ thống, không sử dụng chức năng tài liệu và hỏi đáp."
+                                    : "Bạn không có quyền thực hiện thao tác này (yêu cầu quyền quản trị).");
+                        }))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

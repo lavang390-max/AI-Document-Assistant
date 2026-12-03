@@ -15,13 +15,25 @@ import type {
 
 const API_BASE = '/api';
 
+/** Sự kiện phát ra khi máy chủ trả 401 (token hết hạn / tài khoản đã bị xóa) để App đưa người dùng về trang đăng nhập. */
+export const AUTH_EXPIRED_EVENT = 'ai-doc-auth-expired';
+
+/** fetch kèm xử lý chung: 401 với một phiên đang đăng nhập -> phát sự kiện hết phiên. */
+async function authFetch(input: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init);
+  if (res.status === 401 && localStorage.getItem('ai_doc_token')) {
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  }
+  return res;
+}
+
 async function readError(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => null);
   return (data && (data.error || data.message)) || fallback;
 }
 
 async function adminRequest<T>(path: string, init: RequestInit = {}, fallback = 'Lỗi thao tác quản trị'): Promise<T> {
-  const res = await fetch(`${API_BASE}/admin${path}`, {
+  const res = await authFetch(`${API_BASE}/admin${path}`, {
     ...init,
     headers: {
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
@@ -90,7 +102,7 @@ export const api = {
   },
 
   async getMe(): Promise<User> {
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await authFetch(`${API_BASE}/auth/me`, {
       headers: { ...getAuthHeader() },
     });
     if (!res.ok) throw new Error('Chưa đăng nhập');
@@ -99,7 +111,7 @@ export const api = {
 
   // Documents
   async getDocuments(): Promise<DocumentMetadata[]> {
-    const res = await fetch(`${API_BASE}/documents`, {
+    const res = await authFetch(`${API_BASE}/documents`, {
       headers: { ...getAuthHeader() },
     });
     if (!res.ok) throw new Error('Không thể tải danh sách tài liệu');
@@ -109,7 +121,7 @@ export const api = {
   async uploadDocument(file: File): Promise<DocumentMetadata> {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`${API_BASE}/documents/upload`, {
+    const res = await authFetch(`${API_BASE}/documents/upload`, {
       method: 'POST',
       headers: { ...getAuthHeader() },
       body: formData,
@@ -122,7 +134,7 @@ export const api = {
   },
 
   async deleteDocument(id: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/documents/${id}`, {
+    const res = await authFetch(`${API_BASE}/documents/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
@@ -130,7 +142,7 @@ export const api = {
   },
 
   async getDocumentChunks(id: string): Promise<DocumentChunk[]> {
-    const res = await fetch(`${API_BASE}/documents/${id}/chunks`, {
+    const res = await authFetch(`${API_BASE}/documents/${id}/chunks`, {
       headers: { ...getAuthHeader() },
     });
     if (!res.ok) throw new Error('Không thể tải các đoạn văn bản của tài liệu');
@@ -149,7 +161,7 @@ export const api = {
     modelUsed: string;
     executionTimeMs: number;
   }> {
-    const res = await fetch(`${API_BASE}/chat`, {
+    const res = await authFetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
@@ -192,7 +204,7 @@ export const api = {
       }
     };
 
-    fetch(`${API_BASE}/chat/stream`, {
+    authFetch(`${API_BASE}/chat/stream`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -294,7 +306,7 @@ export const api = {
 
   // Conversations
   async getConversations(): Promise<Conversation[]> {
-    const res = await fetch(`${API_BASE}/conversations`, {
+    const res = await authFetch(`${API_BASE}/conversations`, {
       headers: { ...getAuthHeader() },
     });
     if (!res.ok) return [];
@@ -302,7 +314,7 @@ export const api = {
   },
 
   async saveConversation(conv: Partial<Conversation>): Promise<Conversation> {
-    const res = await fetch(`${API_BASE}/conversations`, {
+    const res = await authFetch(`${API_BASE}/conversations`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
@@ -315,7 +327,7 @@ export const api = {
   },
 
   async deleteConversation(id: string): Promise<void> {
-    await fetch(`${API_BASE}/conversations/${id}`, {
+    await authFetch(`${API_BASE}/conversations/${id}`, {
       method: 'DELETE',
       headers: { ...getAuthHeader() },
     });
@@ -323,7 +335,7 @@ export const api = {
 
   // Config & Status
   async getStatus(): Promise<SystemStatus> {
-    const res = await fetch(`${API_BASE}/config`, {
+    const res = await authFetch(`${API_BASE}/config`, {
       headers: { ...getAuthHeader() },
     });
     if (!res.ok) throw new Error('Không thể kết nối đến máy chủ Backend');
@@ -331,7 +343,7 @@ export const api = {
   },
 
   async updateApiKey(apiKey: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/config/api-key`, {
+    const res = await authFetch(`${API_BASE}/config/api-key`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
@@ -343,7 +355,7 @@ export const api = {
   },
 
   async updateModel(model: string, thinkingLevel?: string): Promise<void> {
-    const res = await fetch(`${API_BASE}/config/model`, {
+    const res = await authFetch(`${API_BASE}/config/model`, {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
@@ -355,7 +367,7 @@ export const api = {
   },
 
   async testGeminiConnection(): Promise<GeminiTestResult> {
-    const res = await fetch(`${API_BASE}/config/test`, {
+    const res = await authFetch(`${API_BASE}/config/test`, {
       method: 'POST',
       headers: {
         ...getAuthHeader(),

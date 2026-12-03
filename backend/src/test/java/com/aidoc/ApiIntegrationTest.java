@@ -184,13 +184,21 @@ class ApiIntegrationTest {
                 .andReturn();
         String docId = objectMapper.readTree(uploadRes.getResponse().getContentAsString()).get("id").asText();
 
-        // 5. Admin must not be able to read or delete student's document
+        // 5. Admin account is management-only: cannot read documents, delete via user API, or chat
         mockMvc.perform(get("/api/documents/" + docId)
                         .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/documents/" + docId)
                         .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/chat")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"tin chi\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/conversations")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
 
         // 6. Chat validation: reject blank message
         mockMvc.perform(post("/api/chat")

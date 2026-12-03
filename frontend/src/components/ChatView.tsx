@@ -3,7 +3,7 @@ import {
   Send,
   Bot,
   User,
-  Trash2,
+  Plus,
   Copy,
   Check,
   Sparkles,
@@ -186,11 +186,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {messages.length > 0 && (
             <button
               onClick={onClearChat}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-              title="Xóa lịch sử đoạn chat này"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition-colors"
+              title="Bắt đầu cuộc trò chuyện mới (cuộc trò chuyện hiện tại vẫn được lưu trong lịch sử)"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Xóa</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Trò chuyện mới</span>
             </button>
           )}
         </div>
