@@ -1,0 +1,20 @@
+# Sensitive local config (API keys)
+application-local.yml
+backend/application-local.yml
+.env
+
+# Runtime user data & vector store
+backend/data/
+data/
+
+# Build outputs & dependencies
+backend/target/
+frontend/dist/
+frontend/node_modules/
+out/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+

@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { BookOpen, ChevronDown, ChevronUp, FileText } from 'lucide-react';
+import type { Citation } from '../types';
+
+interface CitationCardProps {
+  citation: Citation;
+}
+
+export const CitationCard: React.FC<CitationCardProps> = ({ citation }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 hover:bg-slate-800/70 transition-all text-xs overflow-hidden">
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="w-full px-3 py-2 flex items-center justify-between text-left gap-2"
+      >
+        <div className="flex items-center gap-2 truncate">
+          <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold flex items-center justify-center text-[10px] flex-shrink-0">
+            {citation.citationNumber}
+          </span>
+          <FileText className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          <span className="font-medium text-slate-200 truncate" title={citation.documentName}>
+            {citation.documentName}
+          </span>
+          <span className="text-[10px] text-indigo-400 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50 flex-shrink-0">
+            Trang {citation.pageNumber}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[10px] text-slate-400 font-mono">
+            Khớp: {(citation.score * 100).toFixed(0)}%
+          </span>
+          {isExpanded ? (
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          )}
+        </div>
+      </button>
+
+      {isExpanded && (
+        <div className="px-3 pb-3 pt-1 border-t border-slate-700/40 bg-slate-900/50">
+          <p className="text-slate-300 text-xs italic leading-relaxed whitespace-pre-wrap">
+            "{citation.snippet}"
+          </p>
+          <div className="mt-2 text-[10px] text-slate-500 flex justify-between items-center">
+            <span>Đoạn #{citation.chunkIndex}</span>
+            <span>ID tài liệu: {citation.documentId.substring(0, 8)}...</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

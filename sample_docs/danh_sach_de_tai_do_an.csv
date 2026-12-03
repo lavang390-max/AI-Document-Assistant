@@ -1,0 +1,6 @@
+MaDeTai,TenDeTai,GiangVienHuongDan,CongNgheChinh,SoLuongSinhVien,TrangThai
+DT001,Hệ thống hỏi đáp tài liệu thông minh (AI Document Assistant),TS. Nguyễn Văn An,Java Spring Boot + Gemini AI + React,2,Đang thực hiện
+DT002,Ứng dụng nhận diện khuôn mặt điểm danh sinh viên,ThS. Trần Thị Mai,Python OpenCV + FastAPI + VueJS,2,Đã hoàn thành
+DT003,Nền tảng thương mại điện tử Microservices,TS. Lê Hoàng Long,Spring Cloud + Docker + Next.js,3,Đang thực hiện
+DT004,Hệ thống phân tích cảm xúc khách hàng từ mạng xã hội,PGS.TS. Phạm Minh Tuấn,BERT + Transformers + Flask,2,Đang thực hiện
+DT005,Hệ sinh thái IoT giám sát nông nghiệp thông minh,ThS. Vũ Đức Thịnh,ESP32 + MQTT + Spring Boot,3,Đang thực hiện

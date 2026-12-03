@@ -1,0 +1,32 @@
+# HƯỚNG DẪN QUY TRÌNH HỌC VỤ VÀ ĐÀO TẠO ĐẠI HỌC NĂM HỌC 2025 - 2026
+
+## 1. Quy chế đăng ký môn học và tín chỉ
+- Sinh viên hệ chính quy phải hoàn thành tối thiểu 140 tín chỉ để đủ điều kiện xét tốt nghiệp.
+- Mỗi học kỳ chính (Học kỳ 1 và Học kỳ 2), sinh viên được đăng ký tối thiểu 14 tín chỉ và tối đa 24 tín chỉ.
+- Học kỳ hè là học kỳ phụ, sinh viên được đăng ký tối đa 8 tín chỉ.
+- Thời hạn rút bớt môn học là trong vòng 2 tuần đầu tiên kể từ khi bắt đầu học kỳ, sinh viên không phải chịu học phí của môn học đã rút.
+
+## 2. Tiêu chuẩn đánh giá và xếp loại học lực
+- Điểm trung bình tích lũy (GPA) được tính theo thang điểm 4.0:
+  + Xuất sắc: GPA từ 3.60 đến 4.00
+  + Giỏi: GPA từ 3.20 đến 3.59
+  + Khá: GPA từ 2.50 đến 3.19
+  + Trung bình: GPA từ 2.00 đến 2.49
+  + Yếu / Cảnh báo: GPA dưới 2.00
+- Sinh viên bị cảnh báo học tập nếu có GPA học kỳ dưới 1.20 ở học kỳ đầu tiên, hoặc dưới 1.50 ở các học kỳ tiếp theo. Nếu bị 3 lần cảnh báo liên tiếp sẽ bị buộc thôi học.
+
+## 3. Điều kiện làm Khóa luận / Đồ án tốt nghiệp
+- Sinh viên ngành Công nghệ Thông tin cần đáp ứng các điều kiện sau:
+  + Đã tích lũy đủ từ 115 tín chỉ trở lên tính đến thời điểm xét làm đồ án.
+  + Điểm trung bình tích lũy GPA đạt từ 2.50 trở lên.
+  + Không bị kỷ luật từ mức khiển trách trở lên trong năm học xét làm đồ án.
+  + Đã hoàn thành các học phần tiên quyết: Lập trình Java nâng cao, Cơ sở dữ liệu, Kiến trúc phần mềm và Trí tuệ nhân tạo.
+
+## 4. Chuẩn đầu ra Ngoại ngữ và Tin học
+- Chuẩn đầu ra Tiếng Anh yêu cầu chứng chỉ TOEIC tối thiểu 550 điểm hoặc IELTS 5.5 còn thời hạn hiệu lực trong vòng 2 năm.
+- Chuẩn tin học yêu cầu hoàn thành chứng chỉ Tin học quốc tế MOS (Word, Excel, PowerPoint) hoặc chứng chỉ ứng dụng CNTT nâng cao.
+
+## 5. Quy định về chế độ học bổng khuyến khích học tập
+- Học bổng loại Xuất sắc: Thưởng 120% mức học phí học kỳ, dành cho sinh viên có GPA từ 3.60 trở lên và điểm rèn luyện từ 90 điểm trở lên.
+- Học bổng loại Giỏi: Thưởng 100% mức học phí học kỳ, dành cho sinh viên có GPA từ 3.20 đến 3.59 và điểm rèn luyện từ 80 điểm trở lên.
+- Học bổng loại Khá: Thưởng 75% mức học phí học kỳ, dành cho sinh viên có GPA từ 2.80 đến 3.19 và điểm rèn luyện từ 70 điểm trở lên.

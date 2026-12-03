@@ -1,0 +1,42 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: ai-document-assistant
+  config:
+    import: optional:file:./application-local.yml,optional:file:backend/application-local.yml
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+gemini:
+  # Đặt biến môi trường GEMINI_API_KEY hoặc cấu hình trong backend/application-local.yml
+  api-key: ${GEMINI_API_KEY:}
+  model: gemini-3.8-flash
+  embedding-model: gemini-embedding-001
+  thinking-level: HIGH
+  temperature: 0.2
+  top-k: 4
+
+storage:
+  upload-dir: data/uploads
+  vector-dir: data/vectors
+
+app:
+  frontend:
+    auto-start: true
+    port: 5173
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
