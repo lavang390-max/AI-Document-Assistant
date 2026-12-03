@@ -13,7 +13,7 @@ public class GeminiConfig {
     private String embeddingModel = "gemini-embedding-001";
     private String thinkingLevel = "HIGH";
     private double temperature = 0.2;
-    private int topK = 4;
+    private int topK = 6;
 
     public boolean hasApiKey() {
         return apiKey != null && !apiKey.trim().isEmpty();

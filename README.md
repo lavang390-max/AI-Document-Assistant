@@ -73,6 +73,18 @@ sequenceDiagram
 
 ---
 
+## 🛡️ Trang Quản Trị Hệ Thống (ROLE_ADMIN)
+
+Đăng nhập bằng tài khoản quản trị (mặc định `admin` / `admin123`) → mục **Quản Trị Hệ Thống** ở thanh bên:
+- **Tổng quan**: số người dùng, tài liệu, vector chunks, câu hỏi đã hỏi, dung lượng, biểu đồ tải lên 7 ngày, phân bố định dạng, sức khỏe chỉ mục vector (kèm nút lập chỉ mục lại).
+- **Người dùng**: cấp/thu hồi quyền quản trị, đặt lại mật khẩu, xóa tài khoản (kèm toàn bộ tài liệu, vector, hội thoại). Không thể tự hạ quyền/tự xóa, và hệ thống luôn giữ ít nhất 1 quản trị viên.
+- **Tài liệu**: xem metadata mọi tài liệu và xóa khi cần. Quản trị viên **không** đọc nội dung hay hỏi đáp trên tài liệu của người khác (giữ nguyên nguyên tắc cách ly dữ liệu).
+- **Cấu hình AI**: đổi model Gemini, mức suy luận, API Key, kiểm tra kết nối. Thay đổi được lưu vào `backend/data/runtime-config.json` (đã .gitignore).
+
+API tương ứng: `/api/admin/**` (chỉ `ROLE_ADMIN`). Vai trò được đọc lại từ kho người dùng mỗi request nên đổi quyền/xóa tài khoản có hiệu lực ngay.
+
+---
+
 ## 🚀 5. Hướng Dẫn Cấu Hình & Khởi Động Dự Án
 
 ### Cấu hình Google Gemini API Key

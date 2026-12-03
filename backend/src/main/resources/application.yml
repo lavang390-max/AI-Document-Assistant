@@ -22,7 +22,7 @@ gemini:
   embedding-model: gemini-embedding-001
   thinking-level: HIGH
   temperature: 0.2
-  top-k: 4
+  top-k: 6
 
 storage:
   upload-dir: data/uploads

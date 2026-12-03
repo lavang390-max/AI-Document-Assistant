@@ -84,6 +84,66 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void adminEndpoints_requireAdminRole_andExposeSystemData() throws Exception {
+        String studentToken = loginAndGetToken("sinhvien", "123456");
+        String adminToken = loginAndGetToken("admin", "admin123");
+
+        // Người dùng thường bị chặn khỏi API quản trị
+        mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+        // Chưa đăng nhập
+        mockMvc.perform(get("/api/admin/stats"))
+                .andExpect(status().isUnauthorized());
+
+        // Quản trị viên xem được thống kê, người dùng (không lộ mật khẩu) và danh sách tài liệu
+        mockMvc.perform(get("/api/admin/stats").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalUsers").isNumber())
+                .andExpect(jsonPath("$.ai.model").isString());
+
+        MvcResult usersRes = mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username").exists())
+                .andExpect(jsonPath("$[0].password").doesNotExist())
+                .andReturn();
+
+        mockMvc.perform(get("/api/admin/documents").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        // Không thể tự hạ quyền / tự xóa chính mình
+        String adminId = null;
+        for (JsonNode u : objectMapper.readTree(usersRes.getResponse().getContentAsString())) {
+            if ("admin".equals(u.get("username").asText())) adminId = u.get("id").asText();
+        }
+        mockMvc.perform(put("/api/admin/users/" + adminId + "/role")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ROLE_USER\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/admin/users/" + adminId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        // Tạo người dùng tạm, xóa bởi admin -> token cũ của người đó mất hiệu lực ngay
+        String uname = "tmp" + System.currentTimeMillis() % 100000;
+        MvcResult reg = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + uname + "\",\"password\":\"123456\",\"fullName\":\"Tam Thoi\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode regNode = objectMapper.readTree(reg.getResponse().getContentAsString());
+        String tmpToken = regNode.get("token").asText();
+        String tmpId = regNode.get("id").asText();
+
+        mockMvc.perform(delete("/api/admin/users/" + tmpId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/documents").header("Authorization", "Bearer " + tmpToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void documentUploadValidationAndIsolation_andOfflineChat() throws Exception {
         String studentToken = loginAndGetToken("sinhvien", "123456");
         String adminToken = loginAndGetToken("admin", "admin123");

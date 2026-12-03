@@ -4,6 +4,7 @@ import com.aidoc.config.GeminiConfig;
 import com.aidoc.model.SystemStatusDto;
 import com.aidoc.service.DocumentService;
 import com.aidoc.service.GeminiService;
+import com.aidoc.service.RuntimeConfigService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class ConfigController {
     private final DocumentService documentService;
     private final GeminiConfig geminiConfig;
     private final GeminiService geminiService;
+    private final RuntimeConfigService runtimeConfigService;
 
     @Operation(summary = "Lấy trạng thái hệ thống và thông tin cấu hình AI")
     @GetMapping
@@ -36,7 +38,7 @@ public class ConfigController {
         if (apiKey == null) {
             apiKey = "";
         }
-        geminiConfig.setApiKey(apiKey.trim());
+        runtimeConfigService.updateApiKey(apiKey);
         return ResponseEntity.ok(Map.of(
                 "message", "Cập nhật API Key thành công",
                 "geminiConfigured", geminiConfig.hasApiKey()
@@ -47,12 +49,13 @@ public class ConfigController {
     @PostMapping("/model")
     public ResponseEntity<?> updateModel(@RequestBody Map<String, String> payload) {
         String model = payload.get("model");
-        if (model != null && !model.trim().isEmpty()) {
-            geminiConfig.setModel(model.trim());
+        if (model != null && !model.isBlank() && !model.trim().matches("[A-Za-z0-9._-]{3,80}")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Tên model không hợp lệ"));
         }
-        String thinkingLevel = payload.get("thinkingLevel");
-        if (thinkingLevel != null && !thinkingLevel.trim().isEmpty()) {
-            geminiConfig.setThinkingLevel(thinkingLevel.trim().toUpperCase());
+        try {
+            runtimeConfigService.updateModel(model, payload.get("thinkingLevel"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
         return ResponseEntity.ok(Map.of(
                 "message", "Đã cập nhật mô hình",

@@ -117,6 +117,55 @@ public class ConversationService {
         return false;
     }
 
+    // ======================= THỐNG KÊ & QUẢN TRỊ (ADMIN) =======================
+
+    public int getTotalConversations() {
+        return conversationMap.size();
+    }
+
+    public long getTotalMessages() {
+        return conversationMap.values().stream()
+                .mapToLong(c -> c.getMessages() != null ? c.getMessages().size() : 0)
+                .sum();
+    }
+
+    /** Số câu hỏi người dùng đã gửi (tin nhắn role=user) trong toàn hệ thống. */
+    public long getTotalQuestions() {
+        return conversationMap.values().stream()
+                .filter(c -> c.getMessages() != null)
+                .flatMap(c -> c.getMessages().stream())
+                .filter(m -> "user".equalsIgnoreCase(m.getRole()))
+                .count();
+    }
+
+    public Map<String, Long> countConversationsByUser() {
+        return conversationMap.values().stream()
+                .filter(c -> c.getUserId() != null)
+                .collect(Collectors.groupingBy(Conversation::getUserId, Collectors.counting()));
+    }
+
+    public Map<String, LocalDateTime> lastActivityByUser() {
+        Map<String, LocalDateTime> result = new HashMap<>();
+        for (Conversation c : conversationMap.values()) {
+            if (c.getUserId() == null || c.getUpdatedAt() == null) continue;
+            result.merge(c.getUserId(), c.getUpdatedAt(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+        return result;
+    }
+
+    public int deleteAllForUser(String userId) {
+        if (userId == null || userId.isBlank()) return 0;
+        List<String> ids = conversationMap.values().stream()
+                .filter(c -> userId.equals(c.getUserId()))
+                .map(Conversation::getId)
+                .collect(Collectors.toList());
+        ids.forEach(conversationMap::remove);
+        if (!ids.isEmpty()) {
+            saveToDisk();
+        }
+        return ids.size();
+    }
+
     private synchronized void saveToDisk() {
         try {
             if (storageFilePath != null) {

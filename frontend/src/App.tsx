@@ -6,6 +6,7 @@ import { DocumentView } from './components/DocumentView';
 import { ChunksModal } from './components/ChunksModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
+import { AdminView } from './components/AdminView';
 import type {
   DocumentMetadata,
   ChatMessage,
@@ -23,7 +24,7 @@ interface ToastState {
 }
 
 export const App: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<'chat' | 'docs' | 'settings'>('chat');
+  const [currentTab, setCurrentTab] = useState<'chat' | 'docs' | 'admin'>('chat');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -43,6 +44,8 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const abortStreamRef = useRef<(() => void) | null>(null);
+  // Lưu tạm câu trả lời đang stream để khi người dùng bấm Dừng vẫn lưu được phần đã sinh vào lịch sử
+  const pendingSaveRef = useRef<((partial: boolean) => void) | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = (type: ToastState['type'], text: string) => {
@@ -116,6 +119,7 @@ export const App: React.FC = () => {
       abortStreamRef.current();
       abortStreamRef.current = null;
     }
+    pendingSaveRef.current = null;
     setIsLoading(false);
   };
 
@@ -182,9 +186,51 @@ export const App: React.FC = () => {
 
     let accumulatedContent = '';
     let capturedCitations: Citation[] = [];
+    let capturedModel: string | undefined;
+    let saved = false;
+
+    const conversationIdAtSend = activeConversationId;
+    const persistConversation = async (finalMessages: ChatMessage[]) => {
+      if (saved) return;
+      saved = true;
+      try {
+        const title = conversationIdAtSend
+          ? conversations.find((c) => c.id === conversationIdAtSend)?.title || text.substring(0, 30)
+          : text.length > 35 ? text.substring(0, 35) + '...' : text;
+
+        const savedConv = await api.saveConversation({
+          id: conversationIdAtSend || undefined,
+          title,
+          documentId: selectedDocId || undefined,
+          messages: finalMessages,
+        });
+        setActiveConversationId(savedConv.id);
+        await loadConversations();
+      } catch (err) {
+        console.warn('Failed to save conversation:', err);
+      }
+    };
+
+    const buildFinalMessages = (suffix = ''): ChatMessage[] =>
+      updatedMessages.map((msg) =>
+        msg.id === assistantMsgId
+          ? {
+              ...msg,
+              content: accumulatedContent + suffix,
+              citations: capturedCitations,
+              modelUsed: capturedModel,
+              isStreaming: false,
+            }
+          : msg
+      );
+
+    pendingSaveRef.current = (partial: boolean) => {
+      if (!accumulatedContent.trim()) return;
+      persistConversation(buildFinalMessages(partial ? '\n\n_(Đã dừng sinh câu trả lời)_' : ''));
+    };
 
     const historyPayload = messages
-      .filter((m) => !m.isStreaming && m.content.trim().length > 0)
+      .filter((m) => !m.isStreaming && m.content.trim().length > 0 && !m.content.startsWith('_Không nhận được nội dung'))
       .slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
 
@@ -212,46 +258,33 @@ export const App: React.FC = () => {
               )
             );
           },
-          onDone: async () => {
-            const finalMessages = updatedMessages.map((msg) =>
-              msg.id === assistantMsgId
-                ? {
-                    ...msg,
-                    content: accumulatedContent,
-                    citations: capturedCitations,
-                    isStreaming: false,
-                  }
-                : msg
+          onMeta: (meta) => {
+            capturedModel = meta.modelUsed || undefined;
+            setMessages((prev) =>
+              prev.map((msg) => (msg.id === assistantMsgId ? { ...msg, modelUsed: capturedModel } : msg))
             );
+          },
+          onDone: async () => {
+            if (!accumulatedContent.trim()) {
+              accumulatedContent = '_Không nhận được nội dung trả lời từ máy chủ. Vui lòng thử lại._';
+            }
+            const finalMessages = buildFinalMessages();
             setMessages(finalMessages);
             setIsLoading(false);
             abortStreamRef.current = null;
+            pendingSaveRef.current = null;
 
             // Auto-save Conversation History
-            try {
-              const title = activeConversationId
-                ? conversations.find((c) => c.id === activeConversationId)?.title || text.substring(0, 30)
-                : text.length > 35 ? text.substring(0, 35) + '...' : text;
-
-              const saved = await api.saveConversation({
-                id: activeConversationId || undefined,
-                title,
-                documentId: selectedDocId || undefined,
-                messages: finalMessages,
-              });
-              setActiveConversationId(saved.id);
-              await loadConversations();
-            } catch (err) {
-              console.warn('Failed to save conversation:', err);
-            }
+            await persistConversation(finalMessages);
           },
           onError: (errMsg: string) => {
+            const errorNote = `\n\n> ⚠️ **Lỗi:** ${errMsg}`;
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.id === assistantMsgId
                   ? {
                       ...msg,
-                      content: msg.content + '\n\n[Lỗi kết nối: ' + errMsg + ']',
+                      content: msg.content + errorNote,
                       isStreaming: false,
                     }
                   : msg
@@ -259,6 +292,10 @@ export const App: React.FC = () => {
             );
             setIsLoading(false);
             abortStreamRef.current = null;
+            pendingSaveRef.current = null;
+            if (accumulatedContent.trim()) {
+              persistConversation(buildFinalMessages(errorNote));
+            }
           },
         },
         historyPayload
@@ -274,6 +311,10 @@ export const App: React.FC = () => {
     if (abortStreamRef.current) {
       abortStreamRef.current();
       abortStreamRef.current = null;
+    }
+    if (pendingSaveRef.current) {
+      pendingSaveRef.current(true);
+      pendingSaveRef.current = null;
     }
     setMessages((prev) =>
       prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
@@ -431,6 +472,14 @@ export const App: React.FC = () => {
             systemStatus={systemStatus}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onGoToDocs={() => setCurrentTab('docs')}
+          />
+        )}
+
+        {currentTab === 'admin' && currentUser.role === 'ROLE_ADMIN' && (
+          <AdminView
+            currentUser={currentUser}
+            onToast={showToast}
+            onConfigChanged={loadStatus}
           />
         )}
 

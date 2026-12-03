@@ -92,3 +92,60 @@ export interface GeminiTestResult {
   reply?: string;
   message: string;
 }
+
+// ======================= ADMIN =======================
+
+export interface AdminStats {
+  totalUsers: number;
+  totalAdmins: number;
+  totalDocuments: number;
+  totalChunks: number;
+  totalConversations: number;
+  totalMessages: number;
+  totalQuestions: number;
+  totalStorageBytes: number;
+  documentsByType: Record<string, number>;
+  documentsByStatus: Record<string, number>;
+  uploadsLast7Days: { date: string; count: number }[];
+  embeddingDimensions: Record<string, number>;
+  chunksNeedingReindex: number;
+  ai: {
+    geminiConfigured: boolean;
+    model: string;
+    embeddingModel: string;
+    thinkingLevel: string;
+    temperature: number;
+    topK: number;
+    apiKeyMasked: string;
+  };
+  serverTime: string;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  fullName: string;
+  email?: string;
+  role: string;
+  createdAt?: string;
+  documentCount: number;
+  chunkCount: number;
+  conversationCount: number;
+  storageBytes: number;
+  lastActiveAt?: string | null;
+}
+
+export interface AdminDocument {
+  id: string;
+  filename: string;
+  fileType: string;
+  fileSize: number;
+  chunkCount: number;
+  pageCount: number;
+  uploadDate?: string;
+  status: string;
+  summary?: string;
+  ownerId?: string;
+  ownerUsername: string;
+  ownerFullName?: string;
+}

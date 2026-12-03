@@ -137,8 +137,9 @@ public class UserService {
     }
 
     public User getUserById(String id) {
+        if (id == null) return null;
         return userMap.values().stream()
-                .filter(u -> u.getId().equals(id))
+                .filter(u -> id.equals(u.getId()))
                 .findFirst()
                 .orElse(null);
     }
@@ -146,6 +147,72 @@ public class UserService {
     public User getUserByUsername(String username) {
         if (username == null) return null;
         return userMap.get(username.trim().toLowerCase());
+    }
+
+    // ======================= QUẢN TRỊ NGƯỜI DÙNG (ADMIN) =======================
+
+    public List<User> getAllUsers() {
+        List<User> list = new ArrayList<>(userMap.values());
+        list.sort(Comparator.comparing(User::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())));
+        return list;
+    }
+
+    public long countAdmins() {
+        return userMap.values().stream().filter(u -> "ROLE_ADMIN".equals(u.getRole())).count();
+    }
+
+    public synchronized User updateRole(String actingUserId, String targetUserId, String role) {
+        String normalized = role == null ? "" : role.trim().toUpperCase();
+        if (!normalized.startsWith("ROLE_")) {
+            normalized = "ROLE_" + normalized;
+        }
+        if (!"ROLE_ADMIN".equals(normalized) && !"ROLE_USER".equals(normalized)) {
+            throw new IllegalArgumentException("Vai trò không hợp lệ. Chỉ chấp nhận ROLE_USER hoặc ROLE_ADMIN");
+        }
+        User target = getUserById(targetUserId);
+        if (target == null) {
+            throw new NoSuchElementException("Không tìm thấy người dùng");
+        }
+        if (target.getId().equals(actingUserId) && !"ROLE_ADMIN".equals(normalized)) {
+            throw new IllegalArgumentException("Bạn không thể tự hạ quyền quản trị của chính mình");
+        }
+        if ("ROLE_ADMIN".equals(target.getRole()) && "ROLE_USER".equals(normalized) && countAdmins() <= 1) {
+            throw new IllegalArgumentException("Hệ thống phải còn ít nhất một quản trị viên");
+        }
+        target.setRole(normalized);
+        saveUsers();
+        log.info("User {} role changed to {} by {}", target.getUsername(), normalized, actingUserId);
+        return target;
+    }
+
+    public synchronized User deleteUser(String actingUserId, String targetUserId) {
+        User target = getUserById(targetUserId);
+        if (target == null) {
+            throw new NoSuchElementException("Không tìm thấy người dùng");
+        }
+        if (target.getId().equals(actingUserId)) {
+            throw new IllegalArgumentException("Bạn không thể tự xóa tài khoản đang đăng nhập");
+        }
+        if ("ROLE_ADMIN".equals(target.getRole()) && countAdmins() <= 1) {
+            throw new IllegalArgumentException("Không thể xóa quản trị viên cuối cùng của hệ thống");
+        }
+        userMap.remove(target.getUsername().toLowerCase());
+        saveUsers();
+        log.info("User {} deleted by {}", target.getUsername(), actingUserId);
+        return target;
+    }
+
+    public synchronized void resetPassword(String targetUserId, String newPassword) {
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("Mật khẩu mới tối thiểu 6 ký tự");
+        }
+        User target = getUserById(targetUserId);
+        if (target == null) {
+            throw new NoSuchElementException("Không tìm thấy người dùng");
+        }
+        target.setPassword(passwordEncoder.encode(newPassword));
+        saveUsers();
+        log.info("Password reset for user {}", target.getUsername());
     }
 
     private synchronized void saveUsers() {

@@ -1,6 +1,7 @@
 package com.aidoc.security;
 
 import com.aidoc.model.User;
+import com.aidoc.service.UserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,6 +25,7 @@ import java.util.Collections;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider tokenProvider;
+    private final UserService userService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -37,7 +39,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String userId = tokenProvider.getUserIdFromToken(jwt);
                 String role = tokenProvider.getRoleFromToken(jwt);
 
-                if (username != null && userId != null) {
+                // Đọc lại vai trò hiện tại từ kho người dùng: tài khoản bị xóa sẽ mất quyền truy cập ngay,
+                // và thay đổi vai trò do quản trị viên thực hiện có hiệu lực không cần đăng nhập lại.
+                User stored = userId != null ? userService.getUserById(userId) : null;
+                if (stored != null && stored.getRole() != null) {
+                    role = stored.getRole();
+                }
+
+                if (username != null && userId != null && stored != null) {
                     User user = User.builder()
                             .id(userId)
                             .username(username)

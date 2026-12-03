@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { ChatMessage, DocumentMetadata, ChatMode, SystemStatus } from '../types';
+import type { ChatMessage, DocumentMetadata, ChatMode, SystemStatus, Citation } from '../types';
 import { CitationCard } from './CitationCard';
 
 interface ChatViewProps {
@@ -303,18 +303,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                 {/* Citations Section */}
                 {msg.citations && msg.citations.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-                      <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>Căn cứ nguồn trích xuất ({msg.citations.length}):</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2">
-                      {msg.citations.map((c, i) => (
-                        <CitationCard key={i} citation={c} />
-                      ))}
-                    </div>
-                  </div>
+                  <CitationList
+                    citations={msg.citations}
+                    answer={msg.content}
+                    isStreaming={!!msg.isStreaming}
+                  />
                 )}
 
                 {/* Footer metadata */}
@@ -324,6 +317,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     {msg.mode && (
                       <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 uppercase text-[10px] font-mono">
                         {msg.mode}
+                      </span>
+                    )}
+                    {msg.modelUsed && !msg.isStreaming && (
+                      <span className="text-[10px] font-mono text-slate-500" title="Model đã sinh câu trả lời">
+                        {msg.modelUsed}
                       </span>
                     )}
                     <button
@@ -429,6 +427,63 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         </form>
       </div>
+    </div>
+  );
+};
+
+/** Lấy tập số trích dẫn [n] / [1, 2] mà câu trả lời thực sự sử dụng. */
+const extractReferencedNumbers = (answer: string): Set<number> => {
+  const result = new Set<number>();
+  const re = /\[(\d+(?:\s*[,;]\s*\d+)*)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(answer)) !== null) {
+    m[1].split(/[,;]/).forEach((n) => {
+      const v = parseInt(n.trim(), 10);
+      if (!Number.isNaN(v)) result.add(v);
+    });
+  }
+  return result;
+};
+
+const CitationList: React.FC<{ citations: Citation[]; answer: string; isStreaming: boolean }> = ({
+  citations,
+  answer,
+  isStreaming,
+}) => {
+  const [showAll, setShowAll] = useState(false);
+  const referenced = isStreaming ? new Set<number>() : extractReferencedNumbers(answer);
+  const used = citations.filter((c) => referenced.has(c.citationNumber));
+  // Khi câu trả lời có đánh dấu trích dẫn, ưu tiên hiển thị đúng các nguồn được trích; các nguồn còn lại ẩn sau nút "Xem thêm"
+  const hasMarkers = used.length > 0;
+  const visible = hasMarkers && !showAll ? used : citations;
+  const hiddenCount = citations.length - used.length;
+
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+        <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
+        <span>
+          {hasMarkers
+            ? `Nguồn được trích dẫn (${used.length}/${citations.length}):`
+            : `Căn cứ nguồn trích xuất (${citations.length}):`}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2">
+        {visible.map((c) => (
+          <CitationCard key={c.citationNumber} citation={c} />
+        ))}
+      </div>
+
+      {hasMarkers && hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="text-[11px] text-slate-500 hover:text-indigo-300 transition-colors px-1"
+        >
+          {showAll ? 'Thu gọn, chỉ hiện nguồn được trích dẫn' : `Xem thêm ${hiddenCount} đoạn tham khảo khác`}
+        </button>
+      )}
     </div>
   );
 };

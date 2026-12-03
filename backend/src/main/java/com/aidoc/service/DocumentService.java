@@ -81,18 +81,7 @@ public class DocumentService {
             vectorStoreService.migrateLegacyOwner(demoUser.getId());
         }
 
-        int expectedDim = geminiConfig.hasApiKey() ? 3072 : 128;
-        List<DocumentChunk> chunksToEmbed = vectorStoreService.getChunksNeedingReindex(expectedDim);
-        if (!chunksToEmbed.isEmpty()) {
-            log.info("Auto-reindexing {} chunks missing embeddings or dimension mismatch...", chunksToEmbed.size());
-            List<String> texts = chunksToEmbed.stream().map(DocumentChunk::getContent).collect(Collectors.toList());
-            List<List<Float>> embeddings = geminiService.getBatchEmbeddings(texts);
-            for (int i = 0; i < chunksToEmbed.size() && i < embeddings.size(); i++) {
-                chunksToEmbed.get(i).setEmbedding(embeddings.get(i));
-            }
-            vectorStoreService.persistStore();
-            log.info("Completed auto-reindexing {} chunks.", chunksToEmbed.size());
-        }
+        reindexMismatchedEmbeddings();
 
         if (geminiConfig.hasApiKey()) {
             boolean insightsUpdated = false;
@@ -290,7 +279,7 @@ public class DocumentService {
         List<DocumentChunk> contextChunks = new ArrayList<>();
         List<CitationDto> citations = retrieveContextAndCitations(userId, request, contextChunks);
 
-        String answer = geminiService.generateAnswerWithContext(
+        GeminiService.AnswerResult result = geminiService.generateAnswerWithContextDetailed(
                 request.getMessage(),
                 contextChunks,
                 request.getMode(),
@@ -299,11 +288,11 @@ public class DocumentService {
         long execTime = System.currentTimeMillis() - startTime;
 
         return ChatResponse.builder()
-                .answer(answer)
+                .answer(result.getAnswer())
                 .citations(citations)
                 .executionTimeMs(execTime)
                 .contextFound(!contextChunks.isEmpty())
-                .modelUsed(geminiConfig.hasApiKey() ? geminiConfig.getModel() : "Offline Semantic Retrieval")
+                .modelUsed(result.getModelUsed())
                 .build();
     }
 
@@ -316,69 +305,119 @@ public class DocumentService {
         geminiService.streamAnswerWithContext(question, contextChunks, mode, conversationHistory, chunkConsumer);
     }
 
-    public void streamAnswer(String question, List<DocumentChunk> contextChunks, String mode,
-                             List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
-                             java.util.function.BooleanSupplier isCancelled) {
-        geminiService.streamAnswerWithContext(question, contextChunks, mode, conversationHistory, chunkConsumer, isCancelled);
+    /**
+     * Stream câu trả lời và trả về tên model đã thực sự sinh câu trả lời (có thể là model dự phòng).
+     */
+    public String streamAnswer(String question, List<DocumentChunk> contextChunks, String mode,
+                               List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
+                               java.util.function.BooleanSupplier isCancelled) {
+        return geminiService.streamAnswerWithContext(question, contextChunks, mode, conversationHistory, chunkConsumer, isCancelled);
     }
+
+    /** Số đoạn ngữ cảnh tối đa đưa vào prompt cho yêu cầu cần bao quát (tóm tắt, so sánh, ôn tập...). */
+    private static final int BROAD_CONTEXT_LIMIT = 14;
+
+    private static final List<String> BROAD_KEYWORDS = List.of(
+            "tóm tắt", "tóm lược", "tổng hợp", "tổng quan", "toàn bộ", "nội dung chính", "ý chính",
+            "trắc nghiệm", "bộ câu hỏi", "ôn tập", "dàn ý", "mục lục", "các chương", "so sánh", "đối chiếu",
+            "summarize", "summary", "overview"
+    );
 
     private List<CitationDto> retrieveContextAndCitations(String userId, ChatRequest request, List<DocumentChunk> outContextChunks) {
         if (userId == null || userId.isBlank()) {
             return Collections.emptyList();
         }
         String mode = request.getMode() != null ? request.getMode().toLowerCase() : "qa";
-        String docId = request.getDocumentId();
-        int baseTopK = request.getTopK() != null ? request.getTopK() : geminiConfig.getTopK();
+        String docId = request.getDocumentId() != null && !request.getDocumentId().isBlank() ? request.getDocumentId().trim() : null;
+        int baseTopK = request.getTopK() != null && request.getTopK() > 0 ? Math.min(request.getTopK(), 20) : geminiConfig.getTopK();
         double minScore = request.getMinSimilarity() != null ? request.getMinSimilarity() : 0.0;
 
-        String lowerMsg = request.getMessage() != null ? request.getMessage().toLowerCase() : "";
-        boolean broadCoverageRequest = "summarize".equals(mode) || "compare".equals(mode)
-                || lowerMsg.contains("tài liệu này")
-                || lowerMsg.contains("toàn bộ")
-                || lowerMsg.contains("trắc nghiệm")
-                || lowerMsg.contains("bộ câu hỏi")
-                || lowerMsg.contains("ôn tập")
-                || lowerMsg.contains("tổng hợp")
-                || lowerMsg.contains("tóm tắt");
-
-        // Khi tóm tắt, so sánh hoặc tạo bộ câu hỏi/ôn tập trên 1 tài liệu cụ thể, lấy bao quát toàn tài liệu thay vì chỉ 4 đoạn
-        if (broadCoverageRequest && docId != null && !docId.trim().isEmpty()) {
-            List<DocumentChunk> allDocChunks = vectorStoreService.getChunksByDocumentId(userId, docId);
-            if (!allDocChunks.isEmpty()) {
-                List<DocumentChunk> selected = sampleEvenly(allDocChunks, 12);
-                outContextChunks.addAll(selected);
-                return buildCitationsFromChunks(selected);
-            }
+        // Không cho phép hỏi trên tài liệu không thuộc quyền sở hữu
+        if (docId != null && getDocumentById(userId, docId) == null) {
+            return Collections.emptyList();
         }
 
-        int effectiveTopK = broadCoverageRequest
-                ? Math.max(baseTopK, 8)
-                : baseTopK;
+        String lowerMsg = request.getMessage() != null ? request.getMessage().toLowerCase() : "";
 
+        // Câu chào hỏi / cảm ơn / hỏi về trợ lý: không cần tìm tài liệu (tránh hiển thị trích dẫn không liên quan)
+        if (isSmallTalk(lowerMsg)) {
+            return Collections.emptyList();
+        }
+
+        boolean broadCoverageRequest = "summarize".equals(mode) || "compare".equals(mode)
+                || BROAD_KEYWORDS.stream().anyMatch(lowerMsg::contains);
+
+        // 1. Viết lại câu hỏi nối tiếp (vd: "còn điều kiện thứ 2 thì sao?") thành truy vấn độc lập
         String retrievalQuery = request.getMessage();
         if (request.getConversationHistory() != null && !request.getConversationHistory().isEmpty()) {
             retrievalQuery = geminiService.rewriteQueryWithHistory(request.getMessage(), request.getConversationHistory());
         }
 
+        // 2. Tìm kiếm ngữ nghĩa lai (vector + từ khóa) trong phạm vi tài liệu của người dùng
+        int effectiveTopK = broadCoverageRequest ? Math.max(baseTopK, 8) : baseTopK;
         List<Float> queryVector = geminiService.getEmbedding(retrievalQuery);
         List<SearchResult> searchResults = vectorStoreService.searchSimilarChunks(
                 userId, queryVector, retrievalQuery, docId, effectiveTopK, minScore);
 
+        LinkedHashMap<String, SearchResult> selected = new LinkedHashMap<>();
         for (SearchResult sr : searchResults) {
-            outContextChunks.add(sr.getChunk());
+            selected.putIfAbsent(sr.getChunk().getId(), sr);
         }
 
-        List<CitationDto> citations = new ArrayList<>();
-        for (int i = 0; i < searchResults.size(); i++) {
-            SearchResult res = searchResults.get(i);
+        // 3. Với yêu cầu bao quát: bổ sung các đoạn rải đều toàn tài liệu để AI không bỏ sót phần nào,
+        //    nhưng vẫn giữ các đoạn liên quan nhất tới câu hỏi (không chỉ lấy mẫu mù).
+        if (broadCoverageRequest) {
+            List<DocumentChunk> coveragePool = new ArrayList<>();
+            if (docId != null) {
+                coveragePool.addAll(sampleEvenly(vectorStoreService.getChunksByDocumentId(userId, docId), BROAD_CONTEXT_LIMIT));
+            } else {
+                // Toàn bộ kho: lấy các đoạn mở đầu (thường chứa tiêu đề/giới thiệu) của từng tài liệu
+                for (DocumentMetadata doc : getAllDocuments(userId)) {
+                    List<DocumentChunk> docChunks = vectorStoreService.getChunksByDocumentId(userId, doc.getId());
+                    coveragePool.addAll(sampleEvenly(docChunks, 2));
+                }
+            }
+            for (DocumentChunk c : coveragePool) {
+                if (selected.size() >= BROAD_CONTEXT_LIMIT) break;
+                if (!selected.containsKey(c.getId())) {
+                    double score = vectorStoreService.scoreChunk(queryVector, retrievalQuery, c);
+                    selected.put(c.getId(), new SearchResult(c, score));
+                }
+            }
+        }
+
+        List<SearchResult> finalResults = new ArrayList<>(selected.values());
+        if (broadCoverageRequest && docId != null) {
+            // Tóm tắt 1 tài liệu: trình bày ngữ cảnh theo đúng thứ tự xuất hiện trong tài liệu
+            finalResults.sort(Comparator.comparingInt(r -> r.getChunk().getChunkIndex()));
+        }
+
+        List<CitationDto> citations = new ArrayList<>(finalResults.size());
+        for (int i = 0; i < finalResults.size(); i++) {
+            SearchResult res = finalResults.get(i);
+            outContextChunks.add(res.getChunk());
             citations.add(toCitationDto(i + 1, res.getChunk(), res.getSimilarityScore()));
         }
         return citations;
     }
 
+    private static final java.util.regex.Pattern SMALL_TALK = java.util.regex.Pattern.compile(
+            "^(xin chào|chào|chao|hello|hi|hey|alo|cảm ơn|cám ơn|cảm ơn bạn|thanks|thank you|ok|oke|okay|tạm biệt|bye)"
+                    + "([\\s,!.?]+(bạn|nhé|nha|ạ|nhiều|bot|trợ lý|ad|admin))*[\\s!.?]*$"
+                    + "|^(xin chào|chào|hello|hi)?[\\s,!]*(bạn là ai|bạn tên gì|bạn có thể (giúp|làm) (được )?gì( cho tôi| cho mình)?|bạn làm được gì|giúp gì được)[\\s!.?]*$");
+
+    static boolean isSmallTalk(String lowerMsg) {
+        if (lowerMsg == null) return false;
+        String m = lowerMsg.trim().replaceAll("\\s+", " ");
+        return !m.isEmpty() && m.length() <= 60 && SMALL_TALK.matcher(m).matches();
+    }
+
     private List<DocumentChunk> sampleEvenly(List<DocumentChunk> chunks, int maxItems) {
         if (chunks.size() <= maxItems) {
             return chunks;
+        }
+        if (maxItems <= 1) {
+            return chunks.subList(0, Math.max(0, maxItems));
         }
         List<DocumentChunk> sampled = new ArrayList<>(maxItems);
         double step = (double) (chunks.size() - 1) / (maxItems - 1);
@@ -387,14 +426,6 @@ public class DocumentService {
             sampled.add(chunks.get(idx));
         }
         return sampled;
-    }
-
-    private List<CitationDto> buildCitationsFromChunks(List<DocumentChunk> chunks) {
-        List<CitationDto> citations = new ArrayList<>(chunks.size());
-        for (int i = 0; i < chunks.size(); i++) {
-            citations.add(toCitationDto(i + 1, chunks.get(i), 1.0));
-        }
-        return citations;
     }
 
     private CitationDto toCitationDto(int number, DocumentChunk c, double score) {
@@ -439,6 +470,93 @@ public class DocumentService {
                 .totalStorageBytes(totalStorage)
                 .status("ONLINE")
                 .build();
+    }
+
+    /**
+     * Tính lại embedding cho các chunk bị thiếu vector hoặc lệch số chiều
+     * (vd: lúc upload Gemini lỗi tạm thời nên phải dùng vector dự phòng offline).
+     * @return số chunk đã được lập chỉ mục lại
+     */
+    public synchronized int reindexMismatchedEmbeddings() {
+        int expectedDim = geminiConfig.hasApiKey() ? 3072 : 128;
+        List<DocumentChunk> chunksToEmbed = vectorStoreService.getChunksNeedingReindex(expectedDim);
+        if (chunksToEmbed.isEmpty()) {
+            return 0;
+        }
+        log.info("Reindexing {} chunks missing embeddings or dimension mismatch...", chunksToEmbed.size());
+        List<String> texts = chunksToEmbed.stream().map(DocumentChunk::getContent).collect(Collectors.toList());
+        List<List<Float>> embeddings = geminiService.getBatchEmbeddings(texts);
+        int fixed = 0;
+        for (int i = 0; i < chunksToEmbed.size() && i < embeddings.size(); i++) {
+            chunksToEmbed.get(i).setEmbedding(embeddings.get(i));
+            if (embeddings.get(i) != null && embeddings.get(i).size() == expectedDim) fixed++;
+        }
+        vectorStoreService.persistStore();
+        log.info("Completed reindexing: {}/{} chunks now have {}-dim embeddings.", fixed, chunksToEmbed.size(), expectedDim);
+        return fixed;
+    }
+
+    // ======================= QUẢN TRỊ (ADMIN) =======================
+
+    /** Danh sách toàn bộ tài liệu trong hệ thống (chỉ dành cho quản trị viên). */
+    public List<DocumentMetadata> getAllDocumentsForAdmin() {
+        return new ArrayList<>(documentRegistry.values()).stream()
+                .sorted(Comparator.comparing(DocumentMetadata::getUploadDate, Comparator.nullsLast(Comparator.reverseOrder())))
+                .collect(Collectors.toList());
+    }
+
+    /** Quản trị viên xóa tài liệu vi phạm / không còn sử dụng của bất kỳ người dùng nào. */
+    public synchronized DocumentMetadata deleteDocumentAsAdmin(String id) {
+        if (id == null) return null;
+        DocumentMetadata doc = documentRegistry.remove(id);
+        if (doc == null) return null;
+        vectorStoreService.removeAllChunksOfDocument(id);
+        deleteStoredFiles(id);
+        saveMetadata();
+        log.info("Admin deleted document {} ({}) of user {}", id, doc.getFilename(), doc.getUserId());
+        return doc;
+    }
+
+    /** Xóa toàn bộ tài liệu, file và vector của 1 người dùng (khi quản trị viên xóa tài khoản). */
+    public synchronized int deleteAllDocumentsOfUser(String userId) {
+        if (userId == null || userId.isBlank()) return 0;
+        List<String> ids = documentRegistry.values().stream()
+                .filter(d -> userId.equals(d.getUserId()))
+                .map(DocumentMetadata::getId)
+                .collect(Collectors.toList());
+        for (String id : ids) {
+            documentRegistry.remove(id);
+            deleteStoredFiles(id);
+        }
+        vectorStoreService.removeChunksByUser(userId);
+        if (!ids.isEmpty()) {
+            saveMetadata();
+        }
+        return ids.size();
+    }
+
+    public long getTotalStorageBytes() {
+        long total = 0;
+        File[] files = storagePath.toFile().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!"documents.json".equals(f.getName())) {
+                    total += f.length();
+                }
+            }
+        }
+        return total;
+    }
+
+    private void deleteStoredFiles(String docId) {
+        File[] files = storagePath.toFile().listFiles((dir, name) -> name.startsWith(docId + "_"));
+        if (files != null) {
+            for (File f : files) {
+                if (!f.delete()) {
+                    log.warn("Could not delete stored file {}", f.getAbsolutePath());
+                }
+            }
+        }
     }
 
     private String getFileExtension(String filename) {

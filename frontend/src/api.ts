@@ -7,10 +7,33 @@ import type {
   AuthResponse, 
   ChatMode, 
   Conversation,
-  GeminiTestResult
+  GeminiTestResult,
+  AdminStats,
+  AdminUser,
+  AdminDocument
 } from './types';
 
 const API_BASE = '/api';
+
+async function readError(res: Response, fallback: string): Promise<string> {
+  const data = await res.json().catch(() => null);
+  return (data && (data.error || data.message)) || fallback;
+}
+
+async function adminRequest<T>(path: string, init: RequestInit = {}, fallback = 'Lỗi thao tác quản trị'): Promise<T> {
+  const res = await fetch(`${API_BASE}/admin${path}`, {
+    ...init,
+    headers: {
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...getAuthHeader(),
+      ...(init.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    throw new Error(await readError(res, fallback));
+  }
+  return res.json();
+}
 
 function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem('ai_doc_token');
@@ -156,6 +179,7 @@ export const api = {
       onToken: (token: string) => void;
       onDone: () => void;
       onError: (err: string) => void;
+      onMeta?: (meta: { modelUsed?: string; contextFound?: boolean }) => void;
     },
     conversationHistory?: { role: string; content: string }[]
   ): () => void {
@@ -185,9 +209,9 @@ export const api = {
       .then(async (response) => {
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) {
-            throw new Error('Bạn cần đăng nhập để sử dụng tính năng này.');
+            throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng xuất và đăng nhập lại.');
           }
-          throw new Error('Máy chủ phản hồi lỗi ' + response.status);
+          throw new Error(await readError(response, 'Máy chủ phản hồi lỗi ' + response.status));
         }
         const reader = response.body?.getReader();
         if (!reader) throw new Error('Không thể đọc SSE stream');
@@ -195,6 +219,7 @@ export const api = {
         const decoder = new TextDecoder();
         let buffer = '';
         let currentEvent = 'token';
+        let streamFailed = false;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -234,15 +259,29 @@ export const api = {
                   // fallback plain text
                 }
                 callbacks.onToken(data);
+              } else if (currentEvent === 'meta') {
+                try {
+                  callbacks.onMeta?.(JSON.parse(data.trim()));
+                } catch {
+                  // ignore malformed meta
+                }
               } else if (currentEvent === 'done') {
                 notifyDone();
               } else if (currentEvent === 'error') {
-                callbacks.onError(data.trim());
+                let message = data.trim();
+                try {
+                  const parsed = JSON.parse(message);
+                  if (parsed?.message) message = parsed.message;
+                } catch {
+                  // plain text error
+                }
+                streamFailed = true;
+                callbacks.onError(message);
               }
             }
           }
         }
-        notifyDone();
+        if (!streamFailed) notifyDone();
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
@@ -300,7 +339,7 @@ export const api = {
       },
       body: JSON.stringify({ apiKey }),
     });
-    if (!res.ok) throw new Error('Lỗi cập nhật API Key');
+    if (!res.ok) throw new Error(await readError(res, 'Lỗi cập nhật API Key'));
   },
 
   async updateModel(model: string, thinkingLevel?: string): Promise<void> {
@@ -312,7 +351,7 @@ export const api = {
       },
       body: JSON.stringify({ model, thinkingLevel }),
     });
-    if (!res.ok) throw new Error('Lỗi đổi mô hình');
+    if (!res.ok) throw new Error(await readError(res, 'Lỗi đổi mô hình'));
   },
 
   async testGeminiConnection(): Promise<GeminiTestResult> {
@@ -324,5 +363,38 @@ export const api = {
     });
     if (!res.ok) throw new Error('Không thể kiểm tra kết nối Gemini');
     return res.json();
+  },
+
+  // Admin
+  getAdminStats(): Promise<AdminStats> {
+    return adminRequest<AdminStats>('/stats', {}, 'Không thể tải thống kê hệ thống');
+  },
+
+  getAdminUsers(): Promise<AdminUser[]> {
+    return adminRequest<AdminUser[]>('/users', {}, 'Không thể tải danh sách người dùng');
+  },
+
+  updateUserRole(id: string, role: string): Promise<AdminUser> {
+    return adminRequest<AdminUser>(`/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) }, 'Không thể đổi vai trò');
+  },
+
+  resetUserPassword(id: string, password: string): Promise<{ message: string }> {
+    return adminRequest(`/users/${id}/password`, { method: 'PUT', body: JSON.stringify({ password }) }, 'Không thể đặt lại mật khẩu');
+  },
+
+  deleteUser(id: string): Promise<{ message: string; deletedDocuments: number; deletedConversations: number }> {
+    return adminRequest(`/users/${id}`, { method: 'DELETE' }, 'Không thể xóa người dùng');
+  },
+
+  getAdminDocuments(): Promise<AdminDocument[]> {
+    return adminRequest<AdminDocument[]>('/documents', {}, 'Không thể tải danh sách tài liệu');
+  },
+
+  adminDeleteDocument(id: string): Promise<{ message: string }> {
+    return adminRequest(`/documents/${id}`, { method: 'DELETE' }, 'Không thể xóa tài liệu');
+  },
+
+  reindexEmbeddings(): Promise<{ message: string; reindexed: number }> {
+    return adminRequest('/reindex', { method: 'POST' }, 'Không thể lập chỉ mục lại');
   },
 };

@@ -81,13 +81,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Sparkles className="w-4 h-4 text-indigo-400" />
                 <span>Trợ lý AI xử lý tài liệu</span>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${systemStatus?.geminiConfigured ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>
                 {systemStatus?.geminiConfigured ? 'ĐANG HOẠT ĐỘNG' : 'OFFLINE'}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Hệ thống AI đã được tích hợp sẵn sàng cho tìm kiếm ngữ nghĩa, OCR tài liệu scan, tóm tắt và hỏi đáp kèm trích dẫn nguồn.
+              {systemStatus?.geminiConfigured
+                ? 'Hệ thống AI đã sẵn sàng cho tìm kiếm ngữ nghĩa, OCR tài liệu scan, tóm tắt và hỏi đáp kèm trích dẫn nguồn.'
+                : 'Chưa cấu hình Google Gemini API Key: hệ thống chỉ trích xuất các đoạn liên quan, chưa tổng hợp câu trả lời bằng AI. Quản trị viên có thể nhập API Key trong trang Quản Trị Hệ Thống.'}
             </p>
+            {systemStatus?.model && (
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400 pt-1">
+                <div>Model: <span className="font-mono text-slate-200">{systemStatus.model}</span></div>
+                <div>Suy luận: <span className="font-mono text-slate-200">{systemStatus.thinkingLevel || '—'}</span></div>
+              </div>
+            )}
           </div>
 
           {/* Backend & Vector Store Info */}

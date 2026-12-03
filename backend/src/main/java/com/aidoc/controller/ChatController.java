@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
@@ -35,6 +37,13 @@ public class ChatController {
 
     private final DocumentService documentService;
     private final ObjectMapper objectMapper;
+
+    /** Pool riêng cho các luồng SSE (tránh chiếm ForkJoin common pool vốn rất nhỏ trên máy ít nhân). */
+    private static final ExecutorService STREAM_EXECUTOR = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "chat-stream");
+        t.setDaemon(true);
+        return t;
+    });
 
     @Operation(summary = "Hỏi đáp tài liệu thông minh (Đồng bộ) có kiểm soát quyền truy cập")
     @PostMapping
@@ -80,7 +89,7 @@ public class ChatController {
                         .data(objectMapper.writeValueAsString(citations)));
 
                 // Bắt đầu stream từng token câu trả lời từ AI (dừng ngay nếu client bấm Dừng / ngắt kết nối)
-                documentService.streamAnswer(request.getMessage(), contextChunks, request.getMode(), request.getConversationHistory(), textChunk -> {
+                String modelUsed = documentService.streamAnswer(request.getMessage(), contextChunks, request.getMode(), request.getConversationHistory(), textChunk -> {
                     if (cancelled.get()) return;
                     try {
                         emitter.send(SseEmitter.event()
@@ -93,6 +102,11 @@ public class ChatController {
                 }, cancelled::get);
 
                 if (!cancelled.get()) {
+                    emitter.send(SseEmitter.event()
+                            .name("meta")
+                            .data(objectMapper.writeValueAsString(Map.of(
+                                    "modelUsed", modelUsed != null ? modelUsed : "",
+                                    "contextFound", !contextChunks.isEmpty()))));
                     emitter.send(SseEmitter.event().name("done").data("[DONE]"));
                     emitter.complete();
                 }
@@ -100,12 +114,13 @@ public class ChatController {
                 if (!cancelled.get()) {
                     log.error("SSE stream error: {}", e.getMessage(), e);
                     try {
-                        emitter.send(SseEmitter.event().name("error").data("Lỗi xử lý câu hỏi: " + e.getMessage()));
+                        emitter.send(SseEmitter.event().name("error").data(objectMapper.writeValueAsString(
+                                Map.of("message", "Lỗi xử lý câu hỏi: " + String.valueOf(e.getMessage())))));
                     } catch (Exception ignored) {}
                     emitter.completeWithError(e);
                 }
             }
-        });
+        }, STREAM_EXECUTOR);
 
         return emitter;
     }
