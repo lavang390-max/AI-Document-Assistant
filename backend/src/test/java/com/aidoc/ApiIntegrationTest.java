@@ -56,7 +56,11 @@ class ApiIntegrationTest {
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ROLE_ADMIN"));
+                .andExpect(jsonPath("$.role").value("ROLE_ADMIN"))
+                // Tài khoản quản trị còn mật khẩu mặc định -> giao diện phải yêu cầu đổi
+                .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + studentToken))
+                .andExpect(jsonPath("$.passwordChangeRequired").value(false));
 
         // Non-admin cannot change runtime model or API key
         mockMvc.perform(post("/api/config/model")
@@ -221,5 +225,38 @@ class ApiIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk());
     }
-}
 
+    @Test
+    void userCanChangeOwnPassword() throws Exception {
+        String username = "pw_" + System.nanoTime();
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "username", username, "password", "matkhau1", "fullName", "Test Password"))))
+                .andExpect(status().isCreated());
+        String token = loginAndGetToken(username, "matkhau1");
+
+        mockMvc.perform(put("/api/auth/password").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"sai-mat-khau\",\"newPassword\":\"matkhau2\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/auth/password").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"matkhau1\",\"newPassword\":\"123\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"matkhau1\",\"newPassword\":\"matkhau2\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/auth/password").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"matkhau1\",\"newPassword\":\"matkhau2\"}"))
+                .andExpect(status().isOk());
+
+        loginAndGetToken(username, "matkhau2");
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("username", username, "password", "matkhau1"))))
+                .andExpect(status().isUnauthorized());
+    }
+}

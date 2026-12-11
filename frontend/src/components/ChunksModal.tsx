@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useEscapeKey, backdropDismiss } from '../useDismiss';
+import { pageUnitOf } from '../pageUnit';
 import { X, Layers, Search, FileText, Loader2 } from 'lucide-react';
 import type { DocumentChunk } from '../types';
 import { api } from '../api';
@@ -18,6 +20,8 @@ export const ChunksModal: React.FC<ChunksModalProps> = ({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
+  useEscapeKey(onClose);
+
   useEffect(() => {
     setLoading(true);
     api.getDocumentChunks(documentId)
@@ -31,8 +35,8 @@ export const ChunksModal: React.FC<ChunksModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in" {...backdropDismiss(onClose)}>
+      <div role="dialog" aria-modal="true" className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Modal Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center gap-3 truncate">
@@ -94,7 +98,7 @@ export const ChunksModal: React.FC<ChunksModalProps> = ({
                       Đoạn #{chunk.chunkIndex}
                     </span>
                     <span>•</span>
-                    <span>Trang {chunk.pageNumber}</span>
+                    <span>{pageUnitOf(documentName).label} {chunk.pageNumber}</span>
                   </div>
                   <span className="font-mono text-slate-500">{chunk.content.length} ký tự</span>
                 </div>

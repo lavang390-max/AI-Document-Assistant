@@ -48,13 +48,23 @@ public class GeminiService {
 
     /** Mức suy luận thấp cho các tác vụ phụ (viết lại truy vấn, tóm tắt, OCR) để nhanh và không "ăn" hết token đầu ra. */
     private static final String HELPER_THINKING_LEVEL = "LOW";
-    /** Thời gian chờ tối đa giữa 2 lần nhận dữ liệu khi stream (model HIGH thinking có thể suy nghĩ lâu trước token đầu tiên). */
-    private static final int STREAM_READ_TIMEOUT_MS = 90_000;
+    /**
+     * Thời gian chờ tối đa giữa 2 lần nhận dữ liệu khi stream. Stream bật includeThoughts nên model đang suy luận
+     * vẫn gửi tóm tắt suy nghĩ vài giây một lần; im lặng quá lâu nghĩa là model bị treo/quá tải -> chuyển model dự phòng.
+     */
+    private static final int STREAM_READ_TIMEOUT_MS = 45_000;
+    private static final String API_KEY_HEADER = "x-goog-api-key";
+    /** Model vừa quá tải/timeout sẽ bị đẩy xuống cuối danh sách trong khoảng thời gian này để không bắt người dùng chờ lại. */
+    private static final long OVERLOAD_COOLDOWN_MS = 3 * 60_000L;
+    /** Model không tồn tại/đã ngừng cung cấp (HTTP 404). */
+    private static final long UNAVAILABLE_COOLDOWN_MS = 30 * 60_000L;
+    private final Map<String, Long> modelCooldownUntil = new ConcurrentHashMap<>();
 
     private static final String GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
     private static final String FALLBACK_MODEL = "gemini-3.5-flash-lite";
     private static final List<String> FALLBACK_CHAIN = List.of(
             "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
             "gemini-3.6-flash",
             "gemini-3.5-flash"
     );
@@ -85,8 +95,7 @@ public class GeminiService {
         }
 
         try {
-            String url = String.format("%s/models/%s:embedContent?key=%s",
-                    GEMINI_API_BASE, geminiConfig.getEmbeddingModel(), geminiConfig.getApiKey());
+            String url = String.format("%s/models/%s:embedContent", GEMINI_API_BASE, geminiConfig.getEmbeddingModel());
 
             Map<String, Object> requestBody = Map.of(
                     "model", "models/" + geminiConfig.getEmbeddingModel(),
@@ -158,8 +167,7 @@ public class GeminiService {
     private List<List<Float>> callBatchEmbedApiWithRetry(List<String> texts) {
         for (int attempt = 1; attempt <= 2; attempt++) {
             try {
-                String url = String.format("%s/models/%s:batchEmbedContents?key=%s",
-                        GEMINI_API_BASE, geminiConfig.getEmbeddingModel(), geminiConfig.getApiKey());
+                String url = String.format("%s/models/%s:batchEmbedContents", GEMINI_API_BASE, geminiConfig.getEmbeddingModel());
 
                 List<Map<String, Object>> requests = new ArrayList<>(texts.size());
                 String modelName = "models/" + geminiConfig.getEmbeddingModel();
@@ -350,7 +358,8 @@ public class GeminiService {
      */
     public Map<String, Object> testConnection() {
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("model", geminiConfig.getModel());
+        String primary = geminiConfig.getModel();
+        result.put("model", primary);
         result.put("embeddingModel", geminiConfig.getEmbeddingModel());
         result.put("thinkingLevel", geminiConfig.getThinkingLevel());
 
@@ -360,43 +369,104 @@ public class GeminiService {
             return result;
         }
 
+        List<Map<String, Object>> probe = List.of(
+                Map.of("role", "user", "parts", List.of(Map.of("text", "Trả lời ngắn gọn 1 từ: OK"))));
         long start = System.currentTimeMillis();
+        Exception primaryError;
         try {
-            String reply = callGenerateContentText(geminiConfig.getModel(), null, List.of(
-                    Map.of("role", "user", "parts", List.of(Map.of("text", "Trả lời ngắn gọn 1 từ: OK")))
-            ), 0.0, 1024, HELPER_THINKING_LEVEL);
+            // Kiểm tra trực tiếp model chính, bỏ qua trạng thái "tạm nghỉ" để quản trị viên biết tình trạng thật
+            String reply = callGenerateContentText(primary, null, probe, 0.0, 1024, HELPER_THINKING_LEVEL);
             long latency = System.currentTimeMillis() - start;
+            markModelHealthy(primary);
             result.put("ok", reply != null && !reply.isBlank());
+            result.put("modelUsed", primary);
             result.put("latencyMs", latency);
             result.put("reply", reply != null ? reply.trim() : "");
-            result.put("message", "Kết nối Google Gemini thành công (" + latency + " ms)");
+            result.put("message", "Kết nối Google Gemini thành công với model " + primary + " (" + latency + " ms)");
+            return result;
         } catch (Exception e) {
-            boolean isAuthError = e instanceof HttpStatusCodeException httpEx
-                    && (httpEx.getStatusCode().value() == 401 || httpEx.getStatusCode().value() == 403);
-            if (!isAuthError && !FALLBACK_MODEL.equalsIgnoreCase(geminiConfig.getModel())) {
+            primaryError = e;
+            recordModelFailure(primary, e);
+        }
+
+        Integer status = primaryError instanceof HttpStatusCodeException httpEx ? httpEx.getStatusCode().value() : null;
+        if (status != null) {
+            result.put("statusCode", status);
+        }
+        boolean authError = status != null && (status == 400 || status == 401 || status == 403)
+                && !(primaryError instanceof HttpStatusCodeException h && h.getResponseBodyAsString().toLowerCase().contains("model"));
+        String primaryProblem = describeError(primaryError);
+
+        if (!authError) {
+            for (String fallback : FALLBACK_CHAIN) {
+                if (fallback.equalsIgnoreCase(primary)) continue;
                 try {
-                    String fallbackReply = callGenerateContentText(FALLBACK_MODEL, null, List.of(
-                            Map.of("role", "user", "parts", List.of(Map.of("text", "Trả lời ngắn gọn 1 từ: OK")))
-                    ), 0.0, 1024, HELPER_THINKING_LEVEL);
-                    long latency = System.currentTimeMillis() - start;
-                    result.put("ok", fallbackReply != null && !fallbackReply.isBlank());
+                    long fbStart = System.currentTimeMillis();
+                    String reply = callGenerateContentText(fallback, null, probe, 0.0, 1024, HELPER_THINKING_LEVEL);
+                    long latency = System.currentTimeMillis() - fbStart;
+                    if (reply == null || reply.isBlank()) continue;
+                    markModelHealthy(fallback);
+                    result.put("ok", true);
+                    result.put("degraded", true);
+                    result.put("modelUsed", fallback);
                     result.put("latencyMs", latency);
-                    result.put("reply", fallbackReply != null ? fallbackReply.trim() : "");
-                    result.put("message", "Kết nối Google Gemini thành công (" + latency + " ms)");
+                    result.put("reply", reply.trim());
+                    result.put("message", "API Key hợp lệ. Model chính " + primary + " hiện không dùng được ("
+                            + primaryProblem + "), hệ thống đang tự chuyển sang model dự phòng " + fallback
+                            + " (" + latency + " ms).");
                     return result;
-                } catch (Exception ignored) {}
-            }
-            long latency = System.currentTimeMillis() - start;
-            result.put("ok", false);
-            result.put("latencyMs", latency);
-            if (e instanceof HttpStatusCodeException httpEx) {
-                result.put("statusCode", httpEx.getStatusCode().value());
-                result.put("message", "Gemini API trả về lỗi HTTP " + httpEx.getStatusCode().value() + ": " + httpEx.getResponseBodyAsString());
-            } else {
-                result.put("message", "Lỗi kết nối: " + e.getMessage());
+                } catch (Exception e) {
+                    recordModelFailure(fallback, e);
+                }
             }
         }
+
+        result.put("ok", false);
+        result.put("latencyMs", System.currentTimeMillis() - start);
+        result.put("message", authError
+                ? "Google Gemini từ chối yêu cầu: " + primaryProblem + ". Hãy kiểm tra lại API Key."
+                : "Không gọi được Google Gemini (" + primaryProblem + "). Hệ thống sẽ dùng chế độ trích đoạn Offline cho tới khi kết nối lại.");
         return result;
+    }
+
+    /**
+     * Kiểm tra một model có tồn tại và hỗ trợ sinh nội dung với API Key hiện tại không.
+     * Trả về null nếu hợp lệ (hoặc không kiểm tra được do mạng/chưa có key), ngược lại là thông báo lỗi.
+     */
+    public String validateGenerationModel(String model) {
+        if (model == null || model.isBlank() || !geminiConfig.hasApiKey()) {
+            return null;
+        }
+        try {
+            ResponseEntity<String> response = restTemplate.exchange(GEMINI_API_BASE + "/models/" + model.trim(),
+                    HttpMethod.GET, new HttpEntity<>(jsonHeaders()), String.class);
+            JsonNode methods = objectMapper.readTree(response.getBody()).path("supportedGenerationMethods");
+            if (methods.isArray()) {
+                boolean supportsGenerate = false;
+                for (JsonNode m : methods) {
+                    if ("generateContent".equals(m.asText())) supportsGenerate = true;
+                }
+                if (!supportsGenerate) {
+                    return "Model " + model + " không hỗ trợ sinh văn bản (generateContent).";
+                }
+            }
+            // Model có trong danh sách vẫn có thể bị khóa với key này (HTTP 404 khi gọi) -> gọi thử 1 yêu cầu nhỏ.
+            // Lỗi quá tải (503/429) hay timeout không chặn việc lưu vì đó chỉ là tình trạng tạm thời.
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", "OK")))),
+                    "generationConfig", Map.of("maxOutputTokens", 256));
+            restTemplate.postForEntity(GEMINI_API_BASE + "/models/" + model.trim() + ":generateContent",
+                    new HttpEntity<>(body, jsonHeaders()), String.class);
+            return null;
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode().value() == 404) {
+                return "Model " + model + " không tồn tại hoặc đã ngừng cung cấp cho API Key này.";
+            }
+            return null;
+        } catch (Exception e) {
+            log.warn("Không kiểm tra được model {}: {}", model, describeError(e));
+            return null;
+        }
     }
 
     public String generateAnswerWithContext(String question, List<DocumentChunk> contextChunks, String mode) {
@@ -424,12 +494,12 @@ public class GeminiService {
 
         List<String> candidates = buildModelCandidates(primaryModel);
         Exception lastException = null;
-        for (int i = 0; i < candidates.size(); i++) {
-            String candidate = candidates.get(i);
-            boolean useThinking = i == 0 || FALLBACK_MODEL.equalsIgnoreCase(candidate);
+        for (String candidate : candidates) {
+            boolean useThinking = useConfiguredThinking(candidate, primaryModel);
             try {
                 String answer = callGenerateContentText(candidate, systemPrompt, contents, geminiConfig.getTemperature(), 8192,
                         useThinking ? geminiConfig.getThinkingLevel() : null);
+                markModelHealthy(candidate);
                 if (answer != null && !answer.isBlank()) {
                     if (!candidate.equalsIgnoreCase(primaryModel)) {
                         log.info("Auto-switched sync response from {} to {}", primaryModel, candidate);
@@ -438,7 +508,8 @@ public class GeminiService {
                 }
             } catch (Exception e) {
                 lastException = e;
-                log.warn("Gemini model {} failed: {}", candidate, e.getMessage());
+                recordModelFailure(candidate, e);
+                log.warn("Gemini model {} failed: {}", candidate, describeError(e));
             }
         }
 
@@ -455,10 +526,86 @@ public class GeminiService {
             int code = httpEx.getStatusCode().value();
             if (code == 401 || code == 403) return "API Key không hợp lệ hoặc không có quyền";
             if (code == 429) return "vượt hạn mức gọi API, hãy thử lại sau";
+            if (code == 404) return "model không tồn tại hoặc đã ngừng cung cấp";
             if (code >= 500) return "máy chủ Gemini đang quá tải";
             return "HTTP " + code;
         }
-        return e.getMessage();
+        if (isTimeout(e)) return "hết thời gian chờ phản hồi";
+        if (e instanceof org.springframework.web.client.ResourceAccessException) return "không kết nối được tới máy chủ Gemini";
+        return abbreviate(e.getMessage(), 160);
+    }
+
+    private static boolean isTimeout(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.SocketTimeoutException) return true;
+            if (t.getMessage() != null && t.getMessage().toLowerCase().contains("timed out")) return true;
+        }
+        return false;
+    }
+
+    private static String abbreviate(String text, int max) {
+        if (text == null) return "";
+        return text.length() > max ? text.substring(0, max) + "..." : text;
+    }
+
+    /** Model chính dùng mức suy luận cấu hình; model dự phòng nhẹ (flash-lite) cũng dùng để giữ chất lượng. */
+    private static boolean useConfiguredThinking(String candidate, String primaryModel) {
+        return candidate.equalsIgnoreCase(primaryModel) || FALLBACK_MODEL.equalsIgnoreCase(candidate);
+    }
+
+    // ===================== Theo dõi tình trạng model (tránh chờ lại model đang quá tải) =====================
+
+    private boolean isCoolingDown(String model) {
+        Long until = modelCooldownUntil.get(model.toLowerCase());
+        if (until == null) return false;
+        if (until <= System.currentTimeMillis()) {
+            modelCooldownUntil.remove(model.toLowerCase());
+            return false;
+        }
+        return true;
+    }
+
+    private void markModelHealthy(String model) {
+        if (modelCooldownUntil.remove(model.toLowerCase()) != null) {
+            log.info("Gemini model {} hoạt động trở lại", model);
+        }
+    }
+
+    private void recordModelFailure(String model, Exception e) {
+        Integer status = e instanceof HttpStatusCodeException httpEx ? httpEx.getStatusCode().value() : null;
+        applyCooldown(model, status, isTimeout(e));
+    }
+
+    private void recordModelFailure(String model, String errorMessage) {
+        if (errorMessage == null) return;
+        Integer status = null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^HTTP (\\d{3})").matcher(errorMessage);
+        if (m.find()) status = Integer.parseInt(m.group(1));
+        applyCooldown(model, status, errorMessage.toLowerCase().contains("timed out"));
+    }
+
+    private void applyCooldown(String model, Integer status, boolean timeout) {
+        long duration;
+        if (status != null && status == 404) {
+            duration = UNAVAILABLE_COOLDOWN_MS;
+        } else if (timeout || (status != null && (status == 429 || status >= 500))) {
+            duration = OVERLOAD_COOLDOWN_MS;
+        } else {
+            return; // lỗi do yêu cầu/API key: không phải do model quá tải
+        }
+        modelCooldownUntil.put(model.toLowerCase(), System.currentTimeMillis() + duration);
+        log.warn("Tạm ưu tiên model khác thay cho {} trong {} giây ({})", model, duration / 1000,
+                timeout ? "timeout" : "HTTP " + status);
+    }
+
+    /** Danh sách model đang tạm bị bỏ qua (dùng cho trang quản trị). */
+    public Map<String, Long> getCoolingDownModels() {
+        Map<String, Long> result = new LinkedHashMap<>();
+        long now = System.currentTimeMillis();
+        modelCooldownUntil.forEach((model, until) -> {
+            if (until > now) result.put(model, (until - now) / 1000);
+        });
+        return result;
     }
 
     private List<String> buildModelCandidates(String primaryModel) {
@@ -471,7 +618,17 @@ public class GeminiService {
                 candidates.add(fb);
             }
         }
-        return candidates;
+        // Model vừa quá tải/timeout xuống cuối danh sách (vẫn được thử nếu mọi model khác đều lỗi)
+        List<String> healthy = new ArrayList<>();
+        List<String> cooling = new ArrayList<>();
+        for (String c : candidates) {
+            (isCoolingDown(c) ? cooling : healthy).add(c);
+        }
+        if (!cooling.isEmpty()) {
+            log.info("Bỏ qua tạm thời các model đang quá tải: {}", cooling);
+        }
+        healthy.addAll(cooling);
+        return healthy;
     }
 
     public String streamAnswerWithContext(String question, List<DocumentChunk> contextChunks, String mode, Consumer<String> chunkConsumer) {
@@ -495,6 +652,16 @@ public class GeminiService {
     public String streamAnswerWithContext(String question, List<DocumentChunk> contextChunks, String mode,
                                           List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
                                           BooleanSupplier isCancelled) {
+        return streamAnswerWithContext(question, contextChunks, mode, conversationHistory, chunkConsumer, isCancelled, null);
+    }
+
+    /**
+     * Như trên, kèm statusConsumer nhận các thông báo trạng thái ngắn (chuyển model dự phòng...) để giao diện hiển thị khi chờ.
+     */
+    public String streamAnswerWithContext(String question, List<DocumentChunk> contextChunks, String mode,
+                                          List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
+                                          BooleanSupplier isCancelled, Consumer<String> statusConsumer) {
+        Consumer<String> status = statusConsumer != null ? statusConsumer : s -> {};
         BooleanSupplier cancelled = isCancelled != null ? isCancelled : () -> false;
         if (!geminiConfig.hasApiKey()) {
             streamTextSlowly(generateOfflineAnswer(question, contextChunks), chunkConsumer, cancelled);
@@ -506,19 +673,30 @@ public class GeminiService {
         String primaryModel = geminiConfig.getModel();
         List<String> candidates = buildModelCandidates(primaryModel);
         String lastError = null;
+        String previousCandidate = null;
 
-        for (int i = 0; i < candidates.size(); i++) {
-            String candidate = candidates.get(i);
-            boolean useThinking = i == 0 || FALLBACK_MODEL.equalsIgnoreCase(candidate);
-            String thinkingLevel = useThinking ? geminiConfig.getThinkingLevel() : null;
+        for (String candidate : candidates) {
+            if (previousCandidate != null) {
+                status.accept("Model " + previousCandidate + " không phản hồi (" + summarizeError(lastError) + ")"
+                        + ", đang chuyển sang model dự phòng " + candidate + "...");
+            } else if (!candidate.equalsIgnoreCase(primaryModel)) {
+                status.accept("Model chính " + primaryModel + " đang quá tải, dùng model dự phòng " + candidate + ".");
+            }
+            previousCandidate = candidate;
+            String thinkingLevel = useConfiguredThinking(candidate, primaryModel) ? geminiConfig.getThinkingLevel() : null;
 
-            StreamResult result = executeStreamRequest(candidate, systemPrompt, contents, chunkConsumer, cancelled, thinkingLevel);
-            if (!result.success && !result.emittedAnyToken && result.thinkingRejected && thinkingLevel != null && !cancelled.getAsBoolean()) {
-                // Model không hỗ trợ cấu hình thinkingLevel -> thử lại chính model đó không kèm thinking
-                result = executeStreamRequest(candidate, systemPrompt, contents, chunkConsumer, cancelled, null);
+            StreamResult result = executeStreamRequest(candidate, systemPrompt, contents, chunkConsumer, cancelled, thinkingLevel, true);
+            if (!result.success && !result.emittedAnyToken && result.thinkingRejected && !cancelled.getAsBoolean()) {
+                // Model không hỗ trợ cấu hình suy luận -> thử lại chính model đó không kèm thinkingConfig
+                result = executeStreamRequest(candidate, systemPrompt, contents, chunkConsumer, cancelled, null, false);
             }
             if (cancelled.getAsBoolean()) {
                 return candidate;
+            }
+            if (result.emittedAnyToken || result.success) {
+                markModelHealthy(candidate);
+            } else {
+                recordModelFailure(candidate, result.errorMessage);
             }
             if (result.emittedAnyToken) {
                 if (!candidate.equalsIgnoreCase(primaryModel)) {
@@ -589,17 +767,16 @@ public class GeminiService {
 
     private StreamResult executeStreamRequest(String modelName, String systemPrompt,
                                               List<Map<String, Object>> contents, Consumer<String> chunkConsumer,
-                                              BooleanSupplier cancelled, String thinkingLevel) {
+                                              BooleanSupplier cancelled, String thinkingLevel, boolean includeThoughts) {
         StreamResult result = new StreamResult();
         HttpURLConnection conn = null;
         try {
-            String urlStr = String.format("%s/models/%s:streamGenerateContent?alt=sse&key=%s",
-                    GEMINI_API_BASE, modelName, geminiConfig.getApiKey());
+            String urlStr = String.format("%s/models/%s:streamGenerateContent?alt=sse", GEMINI_API_BASE, modelName);
 
             Map<String, Object> requestBody = Map.of(
                     "system_instruction", Map.of("parts", List.of(Map.of("text", systemPrompt))),
                     "contents", contents,
-                    "generationConfig", buildGenerationConfig(modelName, geminiConfig.getTemperature(), 8192, thinkingLevel)
+                    "generationConfig", buildGenerationConfig(modelName, geminiConfig.getTemperature(), 8192, thinkingLevel, includeThoughts)
             );
 
             byte[] postData = objectMapper.writeValueAsBytes(requestBody);
@@ -608,6 +785,7 @@ public class GeminiService {
             conn.setReadTimeout(STREAM_READ_TIMEOUT_MS);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty(API_KEY_HEADER, geminiConfig.getApiKey().trim());
             conn.setDoOutput(true);
             conn.getOutputStream().write(postData);
 
@@ -615,9 +793,10 @@ public class GeminiService {
             if (responseCode >= 400) {
                 InputStream errStream = conn.getErrorStream();
                 String errText = errStream != null ? new String(errStream.readAllBytes(), StandardCharsets.UTF_8) : "HTTP " + responseCode;
-                log.error("Gemini streaming ({}) returned error {}: {}", modelName, responseCode, errText);
+                log.warn("Gemini streaming ({}) returned error {}: {}", modelName, responseCode, abbreviate(errText, 300));
                 result.errorMessage = "HTTP " + responseCode + ": " + errText;
-                result.thinkingRejected = responseCode == 400 && errText.toLowerCase().contains("thinking");
+                result.thinkingRejected = responseCode == 400
+                        && (errText.toLowerCase().contains("thinking") || errText.toLowerCase().contains("thought"));
                 return result;
             }
 
@@ -650,8 +829,10 @@ public class GeminiService {
             result.success = true;
         } catch (Exception e) {
             if (!cancelled.getAsBoolean()) {
-                log.error("Streaming error ({}): {}", modelName, e.getMessage());
-                result.errorMessage = e.getMessage();
+                log.warn("Streaming error ({}): {}", modelName, e.getMessage());
+                result.errorMessage = e instanceof java.net.SocketTimeoutException
+                        ? "timed out: không nhận được dữ liệu sau " + (STREAM_READ_TIMEOUT_MS / 1000) + " giây"
+                        : e.getMessage();
             }
         } finally {
             if (conn != null) {
@@ -680,8 +861,7 @@ public class GeminiService {
 
     private String callGenerateContentRaw(String modelName, String systemPrompt,
                                           List<Map<String, Object>> contents, Map<String, Object> generationConfig) throws Exception {
-        String url = String.format("%s/models/%s:generateContent?key=%s",
-                GEMINI_API_BASE, modelName, geminiConfig.getApiKey());
+        String url = String.format("%s/models/%s:generateContent", GEMINI_API_BASE, modelName);
 
         Map<String, Object> requestBody = new LinkedHashMap<>();
         if (systemPrompt != null && !systemPrompt.isBlank()) {
@@ -690,9 +870,7 @@ public class GeminiService {
         requestBody.put("contents", contents);
         requestBody.put("generationConfig", generationConfig);
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<String> response = generationRestTemplate.postForEntity(url, new HttpEntity<>(requestBody, headers), String.class);
+        ResponseEntity<String> response = generationRestTemplate.postForEntity(url, new HttpEntity<>(requestBody, jsonHeaders()), String.class);
         if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
             return extractNonThoughtText(objectMapper.readTree(response.getBody()));
         }
@@ -700,15 +878,28 @@ public class GeminiService {
     }
 
     private Map<String, Object> buildGenerationConfig(String modelName, double temperature, int maxTokens, String thinkingLevel) {
+        return buildGenerationConfig(modelName, temperature, maxTokens, thinkingLevel, false);
+    }
+
+    private Map<String, Object> buildGenerationConfig(String modelName, double temperature, int maxTokens,
+                                                      String thinkingLevel, boolean includeThoughts) {
         Map<String, Object> cfg = new LinkedHashMap<>();
         cfg.put("temperature", temperature);
         cfg.put("maxOutputTokens", maxTokens);
+        Map<String, Object> thinking = new LinkedHashMap<>();
         if (thinkingLevel != null && !thinkingLevel.isBlank()) {
             String level = thinkingLevel.trim().toUpperCase();
             if ("MINIMAL".equals(level) && modelName != null && modelName.contains("3.8")) {
                 level = "LOW";
             }
-            cfg.put("thinkingConfig", Map.of("thinkingLevel", level));
+            thinking.put("thinkingLevel", level);
+        }
+        if (includeThoughts) {
+            // Tóm tắt suy nghĩ đóng vai trò "nhịp tim" khi stream (bị lọc bỏ, không hiển thị cho người dùng)
+            thinking.put("includeThoughts", true);
+        }
+        if (!thinking.isEmpty()) {
+            cfg.put("thinkingConfig", thinking);
         }
         return cfg;
     }
@@ -746,9 +937,15 @@ public class GeminiService {
     }
 
     private ResponseEntity<String> postJson(String url, Map<String, Object> body) {
+        return restTemplate.postForEntity(url, new HttpEntity<>(body, jsonHeaders()), String.class);
+    }
+
+    /** API key gửi qua header thay vì query string để không bao giờ lọt vào URL trong log hay thông báo lỗi. */
+    private HttpHeaders jsonHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.postForEntity(url, new HttpEntity<>(body, headers), String.class);
+        headers.set(API_KEY_HEADER, geminiConfig.getApiKey() == null ? "" : geminiConfig.getApiKey().trim());
+        return headers;
     }
 
     private List<Map<String, Object>> buildContents(String question, List<ChatMessage> conversationHistory) {

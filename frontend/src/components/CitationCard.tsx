@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, FileText } from 'lucide-react';
 import type { Citation } from '../types';
+import { pageUnitOf } from '../pageUnit';
+
+/** Dưới ngưỡng này đoạn được đưa vào để bao quát toàn tài liệu (tóm tắt...), không phải do khớp câu hỏi. */
+const COVERAGE_SCORE_THRESHOLD = 0.05;
 
 interface CitationCardProps {
   citation: Citation;
@@ -16,22 +20,31 @@ export const CitationCard: React.FC<CitationCardProps> = ({ citation }) => {
         className="w-full px-3 py-2 flex items-center justify-between text-left gap-2"
       >
         <div className="flex items-center gap-2 truncate">
-          <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold flex items-center justify-center text-[10px] flex-shrink-0">
+          <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold flex items-center justify-center text-[11px] flex-shrink-0">
             {citation.citationNumber}
           </span>
           <FileText className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           <span className="font-medium text-slate-200 truncate" title={citation.documentName}>
             {citation.documentName}
           </span>
-          <span className="text-[10px] text-indigo-400 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50 flex-shrink-0">
-            Trang {citation.pageNumber}
+          <span className="text-[11px] text-indigo-400 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50 flex-shrink-0">
+            {pageUnitOf(citation.documentName).label} {citation.pageNumber}
           </span>
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-[10px] text-slate-400 font-mono">
-            Khớp: {(citation.score * 100).toFixed(0)}%
-          </span>
+          {citation.score >= COVERAGE_SCORE_THRESHOLD ? (
+            <span className="text-[11px] text-slate-400 font-mono" title="Độ liên quan với câu hỏi">
+              Khớp {(citation.score * 100).toFixed(0)}%
+            </span>
+          ) : (
+            <span
+              className="text-[11px] text-slate-400"
+              title="Đoạn được lấy thêm để bao quát toàn bộ tài liệu (dùng cho tóm tắt, so sánh...)"
+            >
+              Ngữ cảnh tổng quan
+            </span>
+          )}
           {isExpanded ? (
             <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
           ) : (
@@ -45,9 +58,8 @@ export const CitationCard: React.FC<CitationCardProps> = ({ citation }) => {
           <p className="text-slate-300 text-xs italic leading-relaxed whitespace-pre-wrap">
             "{citation.snippet}"
           </p>
-          <div className="mt-2 text-[10px] text-slate-500 flex justify-between items-center">
-            <span>Đoạn #{citation.chunkIndex}</span>
-            <span>ID tài liệu: {citation.documentId.substring(0, 8)}...</span>
+          <div className="mt-2 text-[11px] text-slate-500">
+            Đoạn #{citation.chunkIndex} trong tài liệu
           </div>
         </div>
       )}

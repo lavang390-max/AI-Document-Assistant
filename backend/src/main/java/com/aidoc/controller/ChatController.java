@@ -5,6 +5,7 @@ import com.aidoc.model.ChatResponse;
 import com.aidoc.model.CitationDto;
 import com.aidoc.model.DocumentChunk;
 import com.aidoc.model.User;
+import com.aidoc.service.ChatRateLimiter;
 import com.aidoc.service.DocumentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +38,14 @@ public class ChatController {
 
     private final DocumentService documentService;
     private final ObjectMapper objectMapper;
+    private final ChatRateLimiter rateLimiter;
+
+    private void enforceRateLimit(User user) {
+        long waitSeconds = rateLimiter.tryAcquire(user != null ? user.getId() : null);
+        if (waitSeconds > 0) {
+            throw new ChatRateLimiter.RateLimitExceededException(waitSeconds, rateLimiter.getMaxPerMinute());
+        }
+    }
 
     /** Pool riêng cho các luồng SSE (tránh chiếm ForkJoin common pool vốn rất nhỏ trên máy ít nhân). */
     private static final ExecutorService STREAM_EXECUTOR = Executors.newCachedThreadPool(r -> {
@@ -50,6 +59,7 @@ public class ChatController {
     public ResponseEntity<ChatResponse> askQuestion(
             @AuthenticationPrincipal User user,
             @Valid @RequestBody ChatRequest request) {
+        enforceRateLimit(user);
         String userId = user != null ? user.getId() : null;
         ChatResponse response = documentService.askQuestion(userId, request);
         return ResponseEntity.ok(response);
@@ -60,6 +70,7 @@ public class ChatController {
     public SseEmitter streamQuestion(
             @AuthenticationPrincipal User user,
             @Valid @RequestBody ChatRequest request) {
+        enforceRateLimit(user);
         // Timeout 3 phút cho các tài liệu lớn hoặc câu hỏi phức tạp
         SseEmitter emitter = new SseEmitter(180_000L);
         String userId = user != null ? user.getId() : null;
@@ -99,7 +110,17 @@ public class ChatController {
                         cancelled.set(true);
                         log.warn("SSE client disconnected while streaming: {}", e.getMessage());
                     }
-                }, cancelled::get);
+                }, cancelled::get, status -> {
+                    // Thông báo trạng thái (vd: model chính quá tải, đang chuyển sang model dự phòng)
+                    if (cancelled.get()) return;
+                    try {
+                        emitter.send(SseEmitter.event()
+                                .name("status")
+                                .data(objectMapper.writeValueAsString(Map.of("message", status))));
+                    } catch (Exception e) {
+                        cancelled.set(true);
+                    }
+                });
 
                 if (!cancelled.get()) {
                     emitter.send(SseEmitter.event()

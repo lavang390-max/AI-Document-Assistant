@@ -133,7 +133,40 @@ public class UserService {
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .role(user.getRole())
+                .passwordChangeRequired(isPasswordChangeRequired(user))
                 .build();
+    }
+
+    /** Mật khẩu mặc định được seed sẵn cho tài khoản quản trị (công khai trong README) -> bắt buộc đổi. */
+    private static final String DEFAULT_ADMIN_PASSWORD = "admin123";
+
+    public boolean isPasswordChangeRequired(User user) {
+        return user != null && "ROLE_ADMIN".equals(user.getRole())
+                && user.getPassword() != null
+                && passwordEncoder.matches(DEFAULT_ADMIN_PASSWORD, user.getPassword());
+    }
+
+    /** Người dùng tự đổi mật khẩu của chính mình (phải nhập đúng mật khẩu hiện tại). */
+    public synchronized void changeOwnPassword(String userId, String currentPassword, String newPassword) {
+        User user = getUserById(userId);
+        if (user == null) {
+            throw new NoSuchElementException("Không tìm thấy người dùng");
+        }
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("Mật khẩu mới tối thiểu 6 ký tự");
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+        if ("ROLE_ADMIN".equals(user.getRole()) && DEFAULT_ADMIN_PASSWORD.equals(newPassword)) {
+            throw new IllegalArgumentException("Không được dùng lại mật khẩu mặc định cho tài khoản quản trị");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        saveUsers();
+        log.info("User {} changed their password", user.getUsername());
     }
 
     public User getUserById(String id) {

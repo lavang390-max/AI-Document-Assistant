@@ -5,6 +5,7 @@ import com.aidoc.model.DocumentMetadata;
 import com.aidoc.model.User;
 import com.aidoc.service.ConversationService;
 import com.aidoc.service.DocumentService;
+import com.aidoc.service.GeminiService;
 import com.aidoc.service.UserService;
 import com.aidoc.service.VectorStoreService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,6 +40,7 @@ public class AdminController {
     private final VectorStoreService vectorStoreService;
     private final ConversationService conversationService;
     private final GeminiConfig geminiConfig;
+    private final GeminiService geminiService;
 
     @Operation(summary = "Thống kê tổng quan toàn hệ thống")
     @GetMapping("/stats")
@@ -78,6 +80,7 @@ public class AdminController {
         ai.put("temperature", geminiConfig.getTemperature());
         ai.put("topK", geminiConfig.getTopK());
         ai.put("apiKeyMasked", maskKey(geminiConfig.getApiKey()));
+        ai.put("coolingDownModels", geminiService.getCoolingDownModels());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("totalUsers", users.size());
@@ -189,7 +192,7 @@ public class AdminController {
             m.put("pageCount", d.getPageCount());
             m.put("uploadDate", d.getUploadDate() != null ? d.getUploadDate().toString() : null);
             m.put("status", d.getStatus());
-            m.put("summary", d.getSummary());
+            // Không trả về tóm tắt nội dung: quản trị viên chỉ xem metadata, nội dung được cách ly cho chủ sở hữu
             User owner = d.getUserId() != null ? usersById.get(d.getUserId()) : null;
             m.put("ownerId", d.getUserId());
             m.put("ownerUsername", owner != null ? owner.getUsername() : "(đã xóa)");

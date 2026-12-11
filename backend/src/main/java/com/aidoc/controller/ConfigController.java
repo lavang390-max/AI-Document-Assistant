@@ -52,6 +52,12 @@ public class ConfigController {
         if (model != null && !model.isBlank() && !model.trim().matches("[A-Za-z0-9._-]{3,80}")) {
             return ResponseEntity.badRequest().body(Map.of("error", "Tên model không hợp lệ"));
         }
+        if (model != null && !model.isBlank() && !model.trim().equalsIgnoreCase(geminiConfig.getModel())) {
+            String problem = geminiService.validateGenerationModel(model.trim());
+            if (problem != null) {
+                return ResponseEntity.badRequest().body(Map.of("error", problem));
+            }
+        }
         try {
             runtimeConfigService.updateModel(model, payload.get("thinkingLevel"));
         } catch (IllegalArgumentException e) {

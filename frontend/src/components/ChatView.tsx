@@ -6,7 +6,7 @@ import {
   Plus,
   Copy,
   Check,
-  Sparkles,
+  MessageSquareText,
   Layers,
   BookOpen,
   StopCircle,
@@ -91,7 +91,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   };
 
   const modes: { id: ChatMode; label: string; icon: React.ReactNode; desc: string }[] = [
-    { id: 'qa', label: 'Hỏi đáp', icon: <Sparkles className="w-3.5 h-3.5" />, desc: 'Trả lời trực tiếp từ tài liệu' },
+    { id: 'qa', label: 'Hỏi đáp', icon: <MessageSquareText className="w-3.5 h-3.5" />, desc: 'Trả lời trực tiếp từ tài liệu' },
     { id: 'summarize', label: 'Tóm tắt', icon: <AlignLeft className="w-3.5 h-3.5" />, desc: 'Rút gọn các luận điểm cốt lõi' },
     { id: 'explain', label: 'Giải thích', icon: <Lightbulb className="w-3.5 h-3.5" />, desc: 'Phân tích cặn kẽ khái niệm' },
     { id: 'compare', label: 'So sánh', icon: <Scale className="w-3.5 h-3.5" />, desc: 'Đối chiếu phương án & dữ liệu' },
@@ -142,14 +142,17 @@ export const ChatView: React.FC<ChatViewProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-screen bg-slate-900/50">
+    <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 bg-slate-900/50">
       {/* Top Header */}
-      <header className="h-16 border-b border-slate-800/80 px-6 flex items-center justify-between bg-slate-950/40 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs">
-            <Layers className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="text-slate-400">Phạm vi:</span>
-            <span className="font-semibold text-slate-200">
+      <header className="min-h-14 md:h-16 py-2 border-b border-slate-800/80 px-3 md:px-6 flex flex-wrap items-center justify-between gap-2 bg-slate-950/40 flex-shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs min-w-0">
+            <Layers className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
+            <span className="text-slate-400 hidden sm:inline">Phạm vi:</span>
+            <span
+              className="font-semibold text-slate-200 truncate max-w-[45vw] md:max-w-[220px] lg:max-w-xs"
+              title={selectedDoc ? selectedDoc.filename : 'Tất cả tài liệu của tôi'}
+            >
               {selectedDoc ? selectedDoc.filename : 'Tất cả tài liệu của tôi'}
             </span>
           </div>
@@ -157,7 +160,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {selectedDoc && (
             <button
               onClick={() => setSelectedDocId('')}
-              className="text-[11px] text-slate-400 hover:text-indigo-300 underline"
+              className="text-[11px] text-slate-400 hover:text-indigo-300 underline flex-shrink-0"
             >
               Hỏi tất cả
             </button>
@@ -175,9 +178,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
                 }`}
               title={m.desc}
+              aria-label={m.label}
+              aria-pressed={currentMode === m.id}
             >
               {m.icon}
-              <span>{m.label}</span>
+              <span className="hidden sm:inline">{m.label}</span>
             </button>
           ))}
         </div>
@@ -190,14 +195,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
               title="Bắt đầu cuộc trò chuyện mới (cuộc trò chuyện hiện tại vẫn được lưu trong lịch sử)"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Trò chuyện mới</span>
+              <span className="hidden lg:inline">Trò chuyện mới</span>
             </button>
           )}
         </div>
       </header>
 
       {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+      <div className="flex-1 overflow-y-auto px-3 md:px-6 py-4 md:py-6 space-y-6">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center px-4">
             <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-5 shadow-inner">
@@ -205,10 +210,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </div>
 
             <h2 className="text-xl font-bold text-white mb-2">
-              Hỏi Đáp Tài Liệu Thông Minh Bằng AI
+              Hỏi đáp tài liệu
             </h2>
             <p className="text-sm text-slate-400 mb-6 max-w-md">
-              Hệ thống RAG bảo mật: Chỉ tìm kiếm trên tài liệu của bạn, trả lời bằng Gemini AI và kèm theo trích dẫn nguồn trang & đoạn minh bạch.
+              Câu trả lời chỉ dựa trên tài liệu bạn đã tải lên và ghi rõ nguồn: tên tài liệu, trang hoặc slide.
             </p>
 
             {documents.length === 0 ? (
@@ -219,10 +224,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold text-white">
-                      Bước đầu tiên: Hãy tải lên tài liệu của bạn
+                      Chưa có tài liệu nào
                     </h3>
                     <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                      Kho tri thức của bạn đang trống. Tải lên ít nhất 1 tài liệu (PDF, Word, PowerPoint, Excel, CSV hoặc TXT) để AI có dữ liệu tra cứu và trích dẫn.
+                      Tải lên ít nhất một tài liệu (PDF, Word, PowerPoint, Excel, CSV hoặc TXT) để bắt đầu đặt câu hỏi.
                     </p>
                   </div>
                 </div>
@@ -230,10 +235,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   <button
                     type="button"
                     onClick={onGoToDocs}
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg shadow-indigo-600/20"
+                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
                   >
                     <FileUp className="w-4 h-4" />
-                    <span>Đi tới Kho Tài Liệu để tải lên</span>
+                    <span>Tải tài liệu lên</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 )}
@@ -242,7 +247,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
               /* Quick Suggestions based on active mode */
               <div className="w-full space-y-2 text-left">
                 <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 px-1">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Gợi ý câu hỏi ({modes.find((m) => m.id === currentMode)?.label}):</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
@@ -253,7 +257,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       className="p-3 rounded-xl bg-slate-800/40 hover:bg-indigo-950/40 border border-slate-800 hover:border-indigo-700/50 text-xs text-slate-300 hover:text-indigo-200 transition-all text-left flex items-center justify-between group"
                     >
                       <span>{q}</span>
-                      <Send className="w-3 h-3 text-slate-600 group-hover:text-indigo-400 transition-colors" />
+                      <Send className="w-3 h-3 text-slate-500 group-hover:text-indigo-400 transition-colors" />
                     </button>
                   ))}
                 </div>
@@ -264,31 +268,34 @@ export const ChatView: React.FC<ChatViewProps> = ({
           messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={`flex gap-2 md:gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {msg.role === 'assistant' && (
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center flex-shrink-0 shadow-md ring-1 ring-white/10 mt-1">
+                <div className="hidden sm:flex w-9 h-9 rounded-xl bg-indigo-600 items-center justify-center flex-shrink-0 shadow-md mt-1">
                   <Bot className="w-5 h-5 text-white" />
                 </div>
               )}
 
-              <div className={`max-w-3xl space-y-3 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+              <div className={`max-w-3xl min-w-0 space-y-3 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                 {/* Chat Bubble */}
                 <div
                   className={`p-4 rounded-2xl text-sm leading-relaxed select-text ${msg.role === 'user'
-                      ? 'bg-indigo-600 text-white rounded-tr-sm shadow-lg shadow-indigo-600/20 whitespace-pre-wrap'
-                      : 'bg-slate-800/80 text-slate-200 rounded-tl-sm border border-slate-700/60 shadow-md backdrop-blur-sm prose-dark'
+                      ? 'bg-indigo-600 text-white rounded-tr-sm whitespace-pre-wrap'
+                      : 'bg-slate-800/80 text-slate-200 rounded-tl-sm border border-slate-700/60 shadow-md prose-dark'
                     }`}
                 >
                   {msg.role === 'user' ? (
                     msg.content
                   ) : msg.isStreaming && !msg.content ? (
-                    <div className="flex items-center gap-2 text-xs text-indigo-300">
+                    <div className="flex flex-col gap-1.5 text-xs text-indigo-300">
                       <span>
                         {msg.citations && msg.citations.length > 0
                           ? `Bước 2/2: Đã tìm thấy ${msg.citations.length} nguồn trích dẫn — Gemini AI đang tổng hợp câu trả lời...`
-                          : 'Bước 1/2: Đang tìm kiếm đoạn văn bản liên quan trong kho tài liệu...'}
+                          : msg.citations
+                            ? 'Gemini AI đang soạn câu trả lời...'
+                            : 'Bước 1/2: Đang tìm kiếm đoạn văn bản liên quan trong kho tài liệu...'}
                       </span>
+                      {msg.statusNote && <span className="text-[11px] text-amber-300/90">⚠️ {msg.statusNote}</span>}
                     </div>
                   ) : (
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -315,12 +322,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   <div className="flex items-center gap-3 text-xs text-slate-500 px-1">
                     <span>{msg.timestamp}</span>
                     {msg.mode && (
-                      <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 uppercase text-[10px] font-mono">
-                        {msg.mode}
+                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[11px]">
+                        {modes.find((m) => m.id === msg.mode)?.label ?? msg.mode}
                       </span>
                     )}
                     {msg.modelUsed && !msg.isStreaming && (
-                      <span className="text-[10px] font-mono text-slate-500" title="Model đã sinh câu trả lời">
+                      <span className="text-[11px] font-mono text-slate-500" title="Model đã sinh câu trả lời">
                         {msg.modelUsed}
                       </span>
                     )}
@@ -357,7 +364,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       </div>
 
       {/* Input Box */}
-      <div className="p-4 border-t border-slate-800/80 bg-slate-950/60 backdrop-blur-md">
+      <div className="p-3 md:p-4 border-t border-slate-800/80 bg-slate-950/60 flex-shrink-0">
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative">
           <div className="flex items-end gap-2 bg-slate-900 border border-slate-700/80 rounded-2xl p-2 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-lg">
             <textarea
@@ -371,14 +378,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
               onKeyDown={handleKeyDown}
               placeholder={
                 currentMode === 'summarize'
-                  ? 'Yêu cầu tóm tắt tài liệu... (Nhấn Enter để gửi)'
+                  ? 'Yêu cầu tóm tắt tài liệu...'
                   : currentMode === 'explain'
-                    ? 'Nhập nội dung hoặc thuật ngữ cần giải thích... (Nhấn Enter để gửi)'
+                    ? 'Nhập nội dung hoặc thuật ngữ cần giải thích...'
                     : currentMode === 'compare'
-                      ? 'Nhập nội dung cần so sánh đối chiếu... (Nhấn Enter để gửi)'
+                      ? 'Nhập nội dung cần so sánh đối chiếu...'
                       : selectedDoc
-                        ? `Hỏi nội dung trong "${selectedDoc.filename}"... (Nhấn Enter để gửi)`
-                        : 'Đặt câu hỏi trên tài liệu của bạn... (Nhấn Enter để gửi)'
+                        ? `Hỏi về "${selectedDoc.filename}"...`
+                        : 'Đặt câu hỏi trên tài liệu của bạn...'
               }
               rows={1}
               className="flex-1 bg-transparent border-0 resize-none px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none max-h-36 min-h-[44px]"
@@ -398,7 +405,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white transition-all shadow-md shadow-indigo-600/20 flex-shrink-0"
+                className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white transition-all flex-shrink-0"
                 title="Gửi câu hỏi"
               >
                 <Send className="w-4 h-4" />
@@ -422,8 +429,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 {systemStatus?.geminiConfigured ? 'Trợ lý AI sẵn sàng' : 'Chế độ Offline'}
               </span>
             </button>
-            <span>•</span>
-            <span>Nhấn Shift+Enter để xuống dòng</span>
+            <span className="hidden sm:inline">•</span>
+            <span className="hidden sm:inline">Enter để gửi, Shift+Enter để xuống dòng</span>
           </div>
         </form>
       </div>

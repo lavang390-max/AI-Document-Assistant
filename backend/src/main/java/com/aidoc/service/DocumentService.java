@@ -311,7 +311,14 @@ public class DocumentService {
     public String streamAnswer(String question, List<DocumentChunk> contextChunks, String mode,
                                List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
                                java.util.function.BooleanSupplier isCancelled) {
-        return geminiService.streamAnswerWithContext(question, contextChunks, mode, conversationHistory, chunkConsumer, isCancelled);
+        return streamAnswer(question, contextChunks, mode, conversationHistory, chunkConsumer, isCancelled, null);
+    }
+
+    public String streamAnswer(String question, List<DocumentChunk> contextChunks, String mode,
+                               List<ChatMessage> conversationHistory, Consumer<String> chunkConsumer,
+                               java.util.function.BooleanSupplier isCancelled, Consumer<String> statusConsumer) {
+        return geminiService.streamAnswerWithContext(question, contextChunks, mode, conversationHistory,
+                chunkConsumer, isCancelled, statusConsumer);
     }
 
     /** Số đoạn ngữ cảnh tối đa đưa vào prompt cho yêu cầu cần bao quát (tóm tắt, so sánh, ôn tập...). */
@@ -478,10 +485,21 @@ public class DocumentService {
      * @return số chunk đã được lập chỉ mục lại
      */
     public synchronized int reindexMismatchedEmbeddings() {
+        return reindexMismatchedEmbeddings(Integer.MAX_VALUE);
+    }
+
+    /**
+     * Index lại tối đa maxChunks đoạn đang thiếu vector hoặc sai số chiều (vd: vector TF-IDF dự phòng
+     * được tạo khi Gemini Embedding API lỗi tạm thời).
+     */
+    public synchronized int reindexMismatchedEmbeddings(int maxChunks) {
         int expectedDim = geminiConfig.hasApiKey() ? 3072 : 128;
         List<DocumentChunk> chunksToEmbed = vectorStoreService.getChunksNeedingReindex(expectedDim);
         if (chunksToEmbed.isEmpty()) {
             return 0;
+        }
+        if (chunksToEmbed.size() > maxChunks) {
+            chunksToEmbed = new ArrayList<>(chunksToEmbed.subList(0, maxChunks));
         }
         log.info("Reindexing {} chunks missing embeddings or dimension mismatch...", chunksToEmbed.size());
         List<String> texts = chunksToEmbed.stream().map(DocumentChunk::getContent).collect(Collectors.toList());

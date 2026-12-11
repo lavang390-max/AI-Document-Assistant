@@ -101,6 +101,16 @@ export const api = {
     }
   },
 
+  async changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
+    const res = await authFetch(`${API_BASE}/auth/password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    if (!res.ok) throw new Error(await readError(res, 'Không thể đổi mật khẩu'));
+    return res.json();
+  },
+
   async getMe(): Promise<User> {
     const res = await authFetch(`${API_BASE}/auth/me`, {
       headers: { ...getAuthHeader() },
@@ -192,6 +202,7 @@ export const api = {
       onDone: () => void;
       onError: (err: string) => void;
       onMeta?: (meta: { modelUsed?: string; contextFound?: boolean }) => void;
+      onStatus?: (message: string) => void;
     },
     conversationHistory?: { role: string; content: string }[]
   ): () => void {
@@ -276,6 +287,13 @@ export const api = {
                   callbacks.onMeta?.(JSON.parse(data.trim()));
                 } catch {
                   // ignore malformed meta
+                }
+              } else if (currentEvent === 'status') {
+                try {
+                  const parsed = JSON.parse(data.trim());
+                  if (parsed?.message) callbacks.onStatus?.(parsed.message);
+                } catch {
+                  // ignore malformed status
                 }
               } else if (currentEvent === 'done') {
                 notifyDone();

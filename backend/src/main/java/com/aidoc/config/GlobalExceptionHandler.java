@@ -30,6 +30,13 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(com.aidoc.service.ChatRateLimiter.RateLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleRateLimit(com.aidoc.service.ChatRateLimiter.RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .body(Map.of("error", ex.getMessage(), "retryAfterSeconds", ex.getRetryAfterSeconds()));
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleMaxSizeException(MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Chữ phụ slate-500 mặc định chỉ đạt ~3.7–4.2:1 trên nền tối (dưới chuẩn WCAG AA 4.5:1).
+   Làm sáng nhẹ để vẫn giữ thứ bậc so với slate-400 nhưng đọc rõ trên mọi nền slate-800/900/950. */
+@theme {
+  --color-slate-500: #8190a8;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;

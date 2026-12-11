@@ -32,6 +32,13 @@ app:
   frontend:
     auto-start: true
     port: 5173
+  chat:
+    # Số câu hỏi tối đa mỗi người dùng trong 1 phút (0 = không giới hạn)
+    max-questions-per-minute: 15
+  embedding:
+    # Tự động index lại các đoạn đang dùng vector TF-IDF dự phòng khi Gemini Embedding hoạt động trở lại
+    auto-reindex: true
+    auto-reindex-interval-ms: 900000
 
 springdoc:
   swagger-ui:

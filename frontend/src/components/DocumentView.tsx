@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useEscapeKey, backdropDismiss } from '../useDismiss';
+import { pageUnitOf } from '../pageUnit';
 import {
   Upload,
   FileText,
@@ -9,8 +11,6 @@ import {
   AlertCircle,
   CheckCircle2,
   HardDrive,
-  Layers,
-  Sparkles,
   Loader2,
   Search,
   X
@@ -40,6 +40,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
   const [uploadingFileName, setUploadingFileName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<DocumentMetadata | null>(null);
+  useEscapeKey(() => setConfirmDeleteDoc(null), !!confirmDeleteDoc);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -190,23 +191,23 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
   ] as const;
 
   return (
-    <div className="flex-1 flex flex-col h-screen bg-slate-900/50 overflow-y-auto">
+    <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 bg-slate-900/50 overflow-y-auto">
       {/* Header */}
-      <div className="px-8 py-6 border-b border-slate-800/80 bg-slate-950/40 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-4">
+      <div className="px-4 md:px-8 py-4 md:py-6 border-b border-slate-800/80 bg-slate-950/40">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-lg md:text-xl font-bold text-white tracking-tight flex items-center gap-2">
               <HardDrive className="w-5 h-5 text-indigo-400" />
-              <span>Kho Tri Thức & Quản Lý Tài Liệu</span>
+              <span>Tài liệu cá nhân</span>
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Tải lên PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), CSV hoặc TXT. Hệ thống tự động bóc tách, chia đoạn và tạo vector embedding.
+              Mỗi tài liệu tải lên được chia đoạn và lập chỉ mục để dùng khi hỏi đáp.
             </p>
           </div>
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs shadow-lg shadow-indigo-600/25 transition-all disabled:opacity-50 flex-shrink-0"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs transition-all disabled:opacity-50 flex-shrink-0"
           >
             {isUploading ? (
               <>
@@ -230,7 +231,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
         </div>
       </div>
 
-      <div className="p-8 max-w-6xl mx-auto w-full space-y-6">
+      <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6">
         {/* Alerts */}
         {uploadError && (
           <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-rose-300 text-xs">
@@ -262,7 +263,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => !isUploading && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-8 text-center transition-all ${
+          className={`border-2 border-dashed rounded-2xl p-5 md:p-8 text-center transition-all ${
             isUploading
               ? 'border-indigo-500/60 bg-indigo-950/20 cursor-wait'
               : isDragging
@@ -308,7 +309,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                       ) : active ? (
                         <Loader2 className="w-4 h-4 text-indigo-400 animate-spin flex-shrink-0" />
                       ) : (
-                        <span className="w-4 h-4 rounded-full border border-slate-700 text-[10px] flex items-center justify-center flex-shrink-0">
+                        <span className="w-4 h-4 rounded-full border border-slate-700 text-[11px] flex items-center justify-center flex-shrink-0">
                           {s.step}
                         </span>
                       )}
@@ -324,18 +325,10 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                 Kéo thả tài liệu vào đây hoặc nhấn để chọn file
               </h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto mb-3">
-                Hỗ trợ đa định dạng: <span className="text-slate-200 font-medium">PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, TXT</span> (Dung lượng tối đa 50MB).
+                Định dạng: <span className="text-slate-200 font-medium">PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, TXT</span> (Dung lượng tối đa 50MB).
               </p>
 
-              <div className="flex items-center justify-center gap-3 text-[11px] text-slate-500">
-                <span className="flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-indigo-400" /> Tự động ngắt đoạn & OCR trang scan
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Layers className="w-3 h-3 text-purple-400" /> Lưu trữ vector đa chiều
-                </span>
-              </div>
+              <p className="text-[11px] text-slate-500">PDF dạng ảnh scan sẽ được nhận dạng chữ (OCR) tự động.</p>
             </>
           )}
         </div>
@@ -420,7 +413,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                               {doc.filename}
                             </h3>
                             <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                              <span className="uppercase font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700">
+                              <span className="uppercase font-mono text-[11px] px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700">
                                 {doc.fileType}
                               </span>
                               <span>•</span>
@@ -446,23 +439,26 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                       {/* Stats */}
                       <div className="grid grid-cols-2 gap-2 my-3 p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 text-xs">
                         <div>
-                          <div className="text-[10px] text-slate-500">Số đoạn (Chunks)</div>
+                          <div className="text-[11px] text-slate-500">Số đoạn (Chunks)</div>
                           <div className="font-semibold text-indigo-400 font-mono">
                             {doc.chunkCount} đoạn
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-slate-500">Số trang / slide</div>
+                          <div className="text-[11px] text-slate-500">{pageUnitOf(doc.fileType).title}</div>
                           <div className="font-semibold text-slate-300 font-mono">
-                            {doc.pageCount} trang
+                            {doc.pageCount} {pageUnitOf(doc.fileType).unit}
                           </div>
                         </div>
                       </div>
 
                       {doc.summary && (
-                        <p className="text-xs text-slate-400 leading-relaxed mb-3 line-clamp-3 bg-slate-900/40 p-2.5 rounded-xl border border-slate-800/60 select-text">
-                          {doc.summary}
-                        </p>
+                        <div className="mb-3 bg-slate-900/40 p-2.5 rounded-xl border border-slate-800/60">
+                          {/* line-clamp đặt ở phần tử không có padding để dòng thứ 4 không bị lộ nửa chữ */}
+                          <p className="text-xs text-slate-400 leading-relaxed line-clamp-3 select-text" title={doc.summary}>
+                            {doc.summary}
+                          </p>
+                        </div>
                       )}
                     </div>
 
@@ -494,8 +490,11 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in"
+          {...backdropDismiss(() => setConfirmDeleteDoc(null))}
+        >
+          <div role="dialog" aria-modal="true" className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 flex-shrink-0">
                 <Trash2 className="w-5 h-5" />

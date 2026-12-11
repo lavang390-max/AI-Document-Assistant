@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Info, X, Menu, Bot } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { ChatView } from './components/ChatView';
 import { DocumentView } from './components/DocumentView';
@@ -7,6 +7,7 @@ import { ChunksModal } from './components/ChunksModal';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
 import { AdminView } from './components/AdminView';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import type { AdminTab } from './components/AdminView';
 import type {
   DocumentMetadata,
@@ -26,6 +27,8 @@ interface ToastState {
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<'chat' | 'docs' | 'admin'>('chat');
+  /** Thanh bên dạng ngăn kéo trên màn hình hẹp (mobile); luôn hiển thị từ md trở lên */
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [adminTab, setAdminTab] = useState<AdminTab>('overview');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
@@ -42,6 +45,8 @@ export const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  /** 'required' khi tài khoản quản trị còn dùng mật khẩu mặc định */
+  const [passwordModal, setPasswordModal] = useState<'none' | 'optional' | 'required'>('none');
   const [viewingChunksDoc, setViewingChunksDoc] = useState<{ id: string; name: string } | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -73,6 +78,7 @@ export const App: React.FC = () => {
         setCurrentUser(user);
         localStorage.setItem('ai_doc_user', JSON.stringify(user));
         loadUserData(user);
+        if (user.passwordChangeRequired) setPasswordModal('required');
       })
       .catch(() => {
         api.logout();
@@ -204,7 +210,8 @@ export const App: React.FC = () => {
       id: assistantMsgId,
       role: 'assistant',
       content: '',
-      citations: [],
+      // undefined = đang tìm ngữ cảnh; mảng (kể cả rỗng) = đã nhận sự kiện citations
+      citations: undefined,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       isStreaming: true,
       mode,
@@ -250,6 +257,7 @@ export const App: React.FC = () => {
               citations: capturedCitations,
               modelUsed: capturedModel,
               isStreaming: false,
+              statusNote: undefined,
             }
           : msg
       );
@@ -287,6 +295,9 @@ export const App: React.FC = () => {
                   : msg
               )
             );
+          },
+          onStatus: (note: string) => {
+            setMessages((prev) => prev.map((msg) => (msg.id === assistantMsgId ? { ...msg, statusNote: note } : msg)));
           },
           onMeta: (meta) => {
             capturedModel = meta.modelUsed || undefined;
@@ -405,6 +416,7 @@ export const App: React.FC = () => {
     setCurrentUser(user);
     setIsAuthModalOpen(false);
     loadUserData(user);
+    setPasswordModal(user.passwordChangeRequired ? 'required' : 'none');
     showToast(
       'success',
       action === 'register'
@@ -423,12 +435,14 @@ export const App: React.FC = () => {
     setSelectedDocId('');
     setActiveConversationId(null);
     setCurrentTab('chat');
+    setPasswordModal('none');
+    setIsSidebarOpen(false);
     showToast('info', 'Bạn đã đăng xuất.');
   };
 
   if (isCheckingAuth) {
     return (
-      <div className="h-screen w-screen bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-3">
+      <div className="h-dvh w-full bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-3">
         <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
         <p className="text-xs text-slate-400">Đang kiểm tra phiên đăng nhập...</p>
       </div>
@@ -440,7 +454,11 @@ export const App: React.FC = () => {
       <>
         <AuthModal mode="page" onSuccess={handleAuthSuccess} />
         {toast && (
-          <div className="fixed top-4 right-4 z-[60] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl">
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-4 sm:max-w-sm z-[60] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl"
+          >
             <Info className="w-4 h-4 text-indigo-400" />
             <span>{toast.text}</span>
           </div>
@@ -452,11 +470,14 @@ export const App: React.FC = () => {
   const isAdmin = currentUser.role === 'ROLE_ADMIN';
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-950 font-sans text-slate-100 select-none">
+    <div className="flex h-dvh w-full overflow-hidden bg-slate-950 font-sans text-slate-100 select-none">
       {/* Toast Banner */}
       {toast && (
         <div
-          className={`fixed top-4 right-4 z-[60] flex items-center gap-2.5 px-4 py-3 rounded-xl border text-xs shadow-2xl backdrop-blur-md animate-fade-in ${
+          role="status"
+          aria-live="polite"
+          // Desktop: nằm dưới thanh header (cao 64px) để không che các nút chế độ hỏi đáp
+          className={`fixed top-3 left-3 right-3 sm:left-auto sm:top-20 sm:right-6 sm:max-w-sm z-[60] flex items-center gap-2.5 px-4 py-3 rounded-xl border text-xs shadow-2xl animate-fade-in ${
             toast.type === 'success'
               ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
               : toast.type === 'error'
@@ -482,12 +503,25 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Lớp nền khi mở thanh bên trên mobile */}
+      {isSidebarOpen && (
+        <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setIsSidebarOpen(false)} />
+      )}
+
       {/* Sidebar */}
       <Sidebar
+        mobileOpen={isSidebarOpen}
+        onCloseMobile={() => setIsSidebarOpen(false)}
         currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
+        setCurrentTab={(t) => {
+          setCurrentTab(t);
+          setIsSidebarOpen(false);
+        }}
         adminTab={adminTab}
-        setAdminTab={setAdminTab}
+        setAdminTab={(t) => {
+          setAdminTab(t);
+          setIsSidebarOpen(false);
+        }}
         documents={documents}
         selectedDocId={selectedDocId}
         setSelectedDocId={setSelectedDocId}
@@ -496,15 +530,42 @@ export const App: React.FC = () => {
         currentUser={currentUser}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onLogout={handleLogout}
+        onChangePassword={() => setPasswordModal('optional')}
         conversations={conversations}
         activeConversationId={activeConversationId}
-        onSelectConversation={handleSelectConversation}
-        onNewConversation={handleNewConversation}
+        onSelectConversation={(c) => {
+          handleSelectConversation(c);
+          setIsSidebarOpen(false);
+        }}
+        onNewConversation={() => {
+          handleNewConversation();
+          setIsSidebarOpen(false);
+        }}
         onDeleteConversation={handleDeleteConversation}
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Thanh trên cùng cho mobile: mở thanh bên */}
+        <div className="md:hidden flex items-center gap-2 h-12 px-3 border-b border-slate-800/80 bg-slate-950/90 flex-shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen(true)}
+            className="p-2 -ml-1 rounded-lg text-slate-300 hover:bg-slate-800"
+            aria-label="Mở menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <Bot className="w-4 h-4 text-indigo-400" />
+          <span className="text-sm font-semibold text-white truncate">
+            {isAdmin
+              ? 'Quản trị hệ thống'
+              : currentTab === 'docs'
+                ? 'Tài liệu cá nhân'
+                : 'Hỏi đáp tài liệu'}
+          </span>
+        </div>
+        <div className="flex-1 flex min-h-0 overflow-hidden">
         {isAdmin && (
           <AdminView
             currentUser={currentUser}
@@ -541,6 +602,7 @@ export const App: React.FC = () => {
             onViewChunks={handleViewChunks}
           />
         )}
+        </div>
       </main>
 
       {/* Chunks Explorer Modal */}
@@ -558,6 +620,29 @@ export const App: React.FC = () => {
           systemStatus={systemStatus}
           onClose={() => setIsSettingsOpen(false)}
           onRefreshStatus={loadStatus}
+        />
+      )}
+
+      {/* Đổi mật khẩu */}
+      {passwordModal !== 'none' && (
+        <ChangePasswordModal
+          required={passwordModal === 'required'}
+          onClose={() => {
+            if (passwordModal === 'required') {
+              showToast('info', 'Nhớ đổi mật khẩu quản trị mặc định sớm (biểu tượng chìa khóa cạnh tên tài khoản).');
+            }
+            setPasswordModal('none');
+          }}
+          onChanged={() => {
+            setPasswordModal('none');
+            setCurrentUser((u) => {
+              if (!u) return u;
+              const updated = { ...u, passwordChangeRequired: false };
+              localStorage.setItem('ai_doc_user', JSON.stringify(updated));
+              return updated;
+            });
+            showToast('success', 'Đổi mật khẩu thành công.');
+          }}
         />
       )}
 

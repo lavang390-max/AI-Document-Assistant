@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEscapeKey, backdropDismiss } from '../useDismiss';
 import {
   ShieldCheck,
   Users,
@@ -52,7 +53,7 @@ const formatDate = (iso?: string | null) => {
 };
 
 const THINKING_LEVELS = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'];
-const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast, onConfigChanged }) => {
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -234,6 +235,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
     setTestResult(null);
     try {
       setTestResult(await api.testGeminiConnection());
+      await loadAll();
     } catch (e: any) {
       onToast('error', e.message);
     } finally {
@@ -265,15 +267,15 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
   const maxType = Math.max(1, ...Object.values(stats?.documentsByType || { x: 1 }));
 
   return (
-    <div className="flex-1 flex flex-col h-screen bg-slate-900/50 select-text">
+    <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 bg-slate-900/50 select-text">
       {/* Header */}
-      <header className="min-h-16 py-2 border-b border-slate-800/80 px-6 flex flex-wrap items-center justify-between gap-2 bg-slate-950/40 backdrop-blur-md flex-shrink-0">
+      <header className="flex min-h-14 md:min-h-16 py-2 border-b border-slate-800/80 px-3 md:px-6 flex-wrap items-center justify-between gap-2 bg-slate-950/40 flex-shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
             <ShieldCheck className="w-5 h-5 text-amber-400" />
           </div>
           <div>
-            <h1 className="text-sm font-bold text-white">Quản Trị Hệ Thống</h1>
+            <h1 className="text-sm font-bold text-white">Quản trị hệ thống</h1>
             <p className="text-[11px] text-slate-400 whitespace-nowrap">Xin chào {currentUser.fullName} • Quyền quản trị viên</p>
           </div>
         </div>
@@ -294,7 +296,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6">
         {loadError && (
           <div className="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2.5 text-rose-300 text-xs">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
@@ -323,19 +325,26 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
               {/* Uploads last 7 days */}
               <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
                 <h3 className="text-xs font-semibold text-slate-200 mb-4">Tài liệu tải lên 7 ngày gần nhất</h3>
+                {stats.uploadsLast7Days.every((d) => d.count === 0) ? (
+                  <div className="h-36 flex flex-col items-center justify-center text-center gap-1">
+                    <p className="text-xs text-slate-400">Không có tài liệu nào được tải lên trong 7 ngày qua.</p>
+                    <p className="text-[11px] text-slate-500">Tổng cộng hiện có {stats.totalDocuments} tài liệu trong hệ thống.</p>
+                  </div>
+                ) : (
                 <div className="flex items-end gap-2 h-36">
                   {stats.uploadsLast7Days.map((d) => (
                     <div key={d.date} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                      <span className="text-[10px] text-slate-300 font-mono">{d.count}</span>
+                      <span className="text-[11px] text-slate-300 font-mono">{d.count}</span>
                       <div
-                        className="w-full rounded-t-md bg-gradient-to-t from-indigo-600 to-indigo-400 min-h-[3px]"
+                        className={`w-full rounded-t-md ${d.count > 0 ? 'bg-indigo-500' : 'bg-slate-800'} min-h-[3px]`}
                         style={{ height: `${(d.count / maxUpload) * 100}%` }}
                         title={`${d.date}: ${d.count} tài liệu`}
                       />
-                      <span className="text-[10px] text-slate-500">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
+                      <span className="text-[11px] text-slate-500">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
                     </div>
                   ))}
                 </div>
+                )}
               </div>
 
               {/* Documents by type */}
@@ -367,7 +376,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                     <Cpu className="w-4 h-4 text-indigo-400" /> Trạng thái AI
                   </h3>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                       stats.ai.geminiConfigured
                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
@@ -425,9 +434,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
         {tab === 'users' && (
           <div className="max-w-6xl mx-auto space-y-3">
             <SearchBox value={userQuery} onChange={setUserQuery} placeholder="Tìm theo tên đăng nhập, họ tên, email..." />
-            <div className="rounded-2xl border border-slate-800 overflow-hidden bg-slate-950/60">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-900/80 text-slate-400 text-[11px] uppercase tracking-wider">
+            <div className="rounded-2xl border border-slate-800 overflow-x-auto bg-slate-950/60">
+              <table className="w-full min-w-[760px] text-xs">
+                <thead className="bg-slate-900/80 text-slate-400 text-[11px] uppercase tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-semibold">Người dùng</th>
                     <th className="text-left px-3 py-2.5 font-semibold">Vai trò</th>
@@ -447,7 +456,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                       <tr key={u.id} className="hover:bg-slate-900/50">
                         <td className="px-4 py-2.5">
                           <div className="font-semibold text-slate-200">
-                            {u.fullName} {isSelf && <span className="text-[10px] text-amber-400 font-normal">(bạn)</span>}
+                            {u.fullName} {isSelf && <span className="text-[11px] text-amber-400 font-normal">(bạn)</span>}
                           </div>
                           <div className="text-[11px] text-slate-500 font-mono">
                             @{u.username}
@@ -456,7 +465,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                         </td>
                         <td className="px-3 py-2.5">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                               u.role === 'ROLE_ADMIN'
                                 ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                                 : 'bg-slate-800 text-slate-300 border-slate-700'
@@ -527,11 +536,11 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
           <div className="max-w-6xl mx-auto space-y-3">
             <SearchBox value={docQuery} onChange={setDocQuery} placeholder="Tìm theo tên file, người sở hữu, định dạng..." />
             <p className="text-[11px] text-slate-500 px-1">
-              🔒 Quản trị viên chỉ xem thông tin mô tả (metadata) và có thể xóa tài liệu; nội dung tài liệu vẫn được cách ly cho chủ sở hữu.
+              Quản trị viên chỉ xem thông tin mô tả (metadata) và có thể xóa tài liệu; nội dung tài liệu vẫn được cách ly cho chủ sở hữu.
             </p>
-            <div className="rounded-2xl border border-slate-800 overflow-hidden bg-slate-950/60">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-900/80 text-slate-400 text-[11px] uppercase tracking-wider">
+            <div className="rounded-2xl border border-slate-800 overflow-x-auto bg-slate-950/60">
+              <table className="w-full min-w-[760px] text-xs">
+                <thead className="bg-slate-900/80 text-slate-400 text-[11px] uppercase tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-semibold">Tài liệu</th>
                     <th className="text-left px-3 py-2.5 font-semibold">Chủ sở hữu</th>
@@ -550,18 +559,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                         <div className="font-semibold text-slate-200 truncate" title={d.filename}>
                           {d.filename}
                         </div>
-                        {d.summary && (
-                          <div className="text-[11px] text-slate-500 line-clamp-2" title={d.summary}>
-                            {d.summary}
-                          </div>
-                        )}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="text-slate-300">{d.ownerFullName || '—'}</div>
                         <div className="text-[11px] text-slate-500 font-mono">@{d.ownerUsername}</div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">{d.fileType || '?'}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">{d.fileType || '?'}</span>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono text-slate-300">{d.pageCount}</td>
                       <td className="px-3 py-2.5 text-right font-mono text-slate-300">{d.chunkCount}</td>
@@ -629,8 +633,21 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                 </label>
               </div>
               <p className="text-[11px] text-slate-500">
-                Mức HIGH cho câu trả lời kỹ nhất nhưng chậm hơn; LOW/MINIMAL phản hồi nhanh. Nếu model chính quá tải, hệ thống tự chuyển sang model dự phòng.
+                Mức HIGH cho câu trả lời kỹ nhất nhưng chậm hơn; LOW/MINIMAL phản hồi nhanh. Nếu model chính quá tải, hệ thống tự chuyển sang model dự phòng
+                và tạm bỏ qua model lỗi trong vài phút để người dùng không phải chờ lại.
               </p>
+              {stats.ai.coolingDownModels && Object.keys(stats.ai.coolingDownModels).length > 0 && (
+                <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-[11px] space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Model đang tạm bỏ qua do quá tải / không phản hồi
+                  </div>
+                  {Object.entries(stats.ai.coolingDownModels).map(([name, seconds]) => (
+                    <div key={name} className="font-mono">
+                      {name} <span className="opacity-70">— thử lại sau khoảng {Math.max(1, Math.ceil(seconds / 60))} phút</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <button
                 onClick={handleSaveModel}
                 disabled={isSavingModel || !model.trim()}
@@ -690,13 +707,22 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
               {testResult && (
                 <div
                   className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
-                    testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                    !testResult.ok
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                      : testResult.degraded
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                   }`}
                 >
-                  {testResult.ok ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <AlertTriangle className="w-4 h-4 flex-shrink-0" />}
-                  <div className="break-all">
+                  {testResult.ok && !testResult.degraded ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <AlertTriangle className="w-4 h-4 flex-shrink-0" />}
+                  <div className="break-words">
                     <div className="font-semibold">{testResult.message}</div>
-                    <div className="opacity-80 mt-0.5">Model: {testResult.model}</div>
+                    <div className="opacity-80 mt-0.5">
+                      Model chính: <span className="font-mono">{testResult.model}</span>
+                      {testResult.modelUsed && testResult.modelUsed !== testResult.model && (
+                        <> · Đang trả lời bằng: <span className="font-mono">{testResult.modelUsed}</span></>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -813,9 +839,11 @@ const IconButton: React.FC<{
   </button>
 );
 
-const Modal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
+const Modal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => {
+  useEscapeKey(onClose);
+  return (
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" {...backdropDismiss(onClose)}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
       <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white">{title}</h3>
         <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
@@ -825,4 +853,5 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
       <div className="p-5 space-y-3">{children}</div>
     </div>
   </div>
-);
+  );
+};

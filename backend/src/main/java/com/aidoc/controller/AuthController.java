@@ -61,7 +61,24 @@ public class AuthController {
                 "username", user.getUsername(),
                 "fullName", user.getFullName() != null ? user.getFullName() : user.getUsername(),
                 "email", user.getEmail() != null ? user.getEmail() : "",
-                "role", user.getRole() != null ? user.getRole() : "ROLE_USER"
+                "role", user.getRole() != null ? user.getRole() : "ROLE_USER",
+                "passwordChangeRequired", userService.isPasswordChangeRequired(user)
         ));
+    }
+
+    @Operation(summary = "Đổi mật khẩu của tài khoản đang đăng nhập")
+    @PutMapping("/password")
+    public ResponseEntity<?> changePassword(@AuthenticationPrincipal User principal, @RequestBody Map<String, String> payload) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Chưa đăng nhập"));
+        }
+        try {
+            userService.changeOwnPassword(principal.getId(), payload.get("currentPassword"), payload.get("newPassword"));
+            return ResponseEntity.ok(Map.of("message", "Đổi mật khẩu thành công"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (java.util.NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
     }
 }

@@ -75,11 +75,18 @@ sequenceDiagram
 
 ## 🛡️ Trang Quản Trị Hệ Thống (ROLE_ADMIN)
 
-Đăng nhập bằng tài khoản quản trị (mặc định `admin` / `admin123`) → mục **Quản Trị Hệ Thống** ở thanh bên:
+Đăng nhập bằng tài khoản quản trị (mặc định `admin` / `admin123`, hệ thống sẽ yêu cầu đổi mật khẩu mặc định ngay lần đăng nhập đầu) → mục **Quản Trị Hệ Thống** ở thanh bên. Tài khoản quản trị chỉ dùng để quản trị, không tải tài liệu hay hỏi đáp:
 - **Tổng quan**: số người dùng, tài liệu, vector chunks, câu hỏi đã hỏi, dung lượng, biểu đồ tải lên 7 ngày, phân bố định dạng, sức khỏe chỉ mục vector (kèm nút lập chỉ mục lại).
 - **Người dùng**: cấp/thu hồi quyền quản trị, đặt lại mật khẩu, xóa tài khoản (kèm toàn bộ tài liệu, vector, hội thoại). Không thể tự hạ quyền/tự xóa, và hệ thống luôn giữ ít nhất 1 quản trị viên.
 - **Tài liệu**: xem metadata mọi tài liệu và xóa khi cần. Quản trị viên **không** đọc nội dung hay hỏi đáp trên tài liệu của người khác (giữ nguyên nguyên tắc cách ly dữ liệu).
-- **Cấu hình AI**: đổi model Gemini, mức suy luận, API Key, kiểm tra kết nối. Thay đổi được lưu vào `backend/data/runtime-config.json` (đã .gitignore).
+- **Cấu hình AI**: đổi model Gemini (hệ thống gọi thử trước khi lưu, từ chối model không tồn tại/đã ngừng cung cấp), mức suy luận, API Key, kiểm tra kết nối (báo rõ model chính lỗi gì và model dự phòng nào đang trả lời). Thay đổi được lưu vào `backend/data/runtime-config.json` (đã .gitignore).
+
+Cơ chế vận hành ổn định với Gemini:
+- Model chính lỗi (quá tải 503/429, timeout, 404) → tự chuyển lần lượt sang `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.6-flash`, `gemini-3.5-flash`; model lỗi được tạm bỏ qua 3 phút (30 phút nếu 404) để người dùng không phải chờ lại. Giao diện chat hiển thị thông báo khi đang chuyển model.
+- API Key được gửi qua header `x-goog-api-key` (không nằm trong URL nên không lộ ra log/thông báo lỗi).
+- Mỗi người dùng tối đa 15 câu hỏi/phút (`app.chat.max-questions-per-minute`, 0 = không giới hạn).
+- Các đoạn văn phải dùng vector TF-IDF dự phòng (khi Gemini Embedding lỗi) được tự động index lại bằng Gemini mỗi 15 phút (`app.embedding.auto-reindex`).
+- Mọi tài khoản có thể tự đổi mật khẩu qua biểu tượng chìa khóa cạnh tên tài khoản (`PUT /api/auth/password`).
 
 API tương ứng: `/api/admin/**` (chỉ `ROLE_ADMIN`). Vai trò được đọc lại từ kho người dùng mỗi request nên đổi quyền/xóa tài khoản có hiệu lực ngay.
 

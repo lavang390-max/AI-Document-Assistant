@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeKey, backdropDismiss } from '../useDismiss';
 import {
   LogIn,
   UserPlus,
@@ -6,7 +7,6 @@ import {
   Lock,
   User as UserIcon,
   Mail,
-  Sparkles,
   AlertCircle,
   Eye,
   EyeOff,
@@ -32,6 +32,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   onClose,
 }) => {
+  useEscapeKey(() => onClose?.(), mode === 'modal' && !!onClose);
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -134,21 +135,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   const formCard = (
-    <div className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden backdrop-blur-xl">
+    <div className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
       {/* Header */}
       <div className="p-6 border-b border-slate-800/80 bg-slate-950/60 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25">
+          <div className="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white">
             {tab === 'login' ? <LogIn className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
           </div>
           <div>
             <h2 className="font-bold text-white text-base">
-              {tab === 'login' ? 'Đăng Nhập Tài Khoản' : 'Tạo Tài Khoản Mới'}
+              {tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             </h2>
             <p className="text-xs text-slate-400">
               {tab === 'login'
-                ? 'Truy cập kho tài liệu và lịch sử hỏi đáp của riêng bạn'
-                : 'Đăng ký miễn phí để quản lý & hỏi đáp tài liệu bằng AI'}
+                ? 'Dùng tài khoản đã đăng ký để tiếp tục'
+                : 'Tạo tài khoản để tải tài liệu lên và đặt câu hỏi'}
             </p>
           </div>
         </div>
@@ -177,7 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }`}
           >
             <LogIn className="w-3.5 h-3.5" />
-            <span>Đăng Nhập</span>
+            <span>Đăng nhập</span>
           </button>
           <button
             type="button"
@@ -190,7 +191,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Đăng Ký</span>
+            <span>Đăng ký</span>
           </button>
         </div>
       </div>
@@ -294,7 +295,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
                 <div className={`h-full ${strength.color} ${strength.width} transition-all duration-300`} />
               </div>
-              <div className="flex justify-between text-[10px] text-slate-400">
+              <div className="flex justify-between text-[11px] text-slate-400">
                 <span>Độ mạnh mật khẩu:</span>
                 <span className="font-semibold text-slate-200">{strength.label}</span>
               </div>
@@ -349,7 +350,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all shadow-lg shadow-indigo-600/25 disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {loading ? (
             <>
@@ -358,7 +359,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </>
           ) : (
             <>
-              <span>{tab === 'login' ? 'Đăng Nhập' : 'Hoàn Tất Đăng Ký'}</span>
+              <span>{tab === 'login' ? 'Đăng nhập' : 'Hoàn Tất Đăng ký'}</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}
@@ -395,7 +396,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (mode === 'modal') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fade-in"
+        {...backdropDismiss(() => onClose?.())}
+      >
         {formCard}
       </div>
     );
@@ -404,58 +408,54 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const steps = [
     {
       step: 'Bước 1',
-      title: 'Tải lên tài liệu cá nhân',
-      desc: 'Hỗ trợ PDF (kể cả trang scan), Word, PowerPoint, Excel, CSV và TXT.',
+      title: 'Tải tài liệu lên',
+      desc: 'PDF (kể cả bản scan), Word, PowerPoint, Excel, CSV hoặc TXT.',
       icon: <FileUp className="w-4 h-4 text-indigo-400" />,
     },
     {
       step: 'Bước 2',
-      title: 'Phân tích & Lập chỉ mục AI',
-      desc: 'Tự động chia đoạn ngữ cảnh, tạo vector Gemini Embeddings và tóm tắt nội dung.',
+      title: 'Hệ thống lập chỉ mục',
+      desc: 'Tài liệu được chia thành đoạn, tạo vector bằng Gemini và tóm tắt ngắn.',
       icon: <Cpu className="w-4 h-4 text-purple-400" />,
     },
     {
       step: 'Bước 3',
-      title: 'Hỏi đáp chính xác có trích dẫn',
-      desc: 'Trả lời theo ngữ cảnh tài liệu riêng của bạn kèm số trang/slide minh bạch.',
+      title: 'Đặt câu hỏi',
+      desc: 'Câu trả lời kèm số trang hoặc slide để bạn đối chiếu lại.',
       icon: <MessageSquareQuote className="w-4 h-4 text-emerald-400" />,
     },
   ];
 
   return (
-    <div className="min-h-screen w-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6 relative overflow-y-auto">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(79,70,229,0.16),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(147,51,234,0.12),transparent_45%)] pointer-events-none" />
+    <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 sm:p-6 relative overflow-y-auto">
 
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left Info & Workflow Steps */}
-        <div className="lg:col-span-6 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Document Assistant • RAG & Google Gemini</span>
-          </div>
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+        {/* Left Info & Workflow Steps — trên mobile dùng "contents" để form đăng nhập hiện ngay sau tiêu đề,
+            phần hướng dẫn 3 bước xuống dưới cùng */}
+        <div className="contents lg:block lg:col-span-6 lg:space-y-6">
 
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/20">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center">
                 <Bot className="w-7 h-7 text-white" />
               </div>
               <div>
                 <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">
-                  Trợ Lý Hỏi Đáp Tài Liệu Thông Minh
+                  Trợ lý hỏi đáp tài liệu
                 </h1>
-                <p className="text-xs text-slate-400">Đồ án cơ sở 4 • Kiến trúc Client – Server (Spring Boot + React)</p>
+                <p className="text-xs text-slate-400">Đồ án cơ sở 4 • Spring Boot + React</p>
               </div>
             </div>
 
             <p className="text-sm text-slate-300 leading-relaxed">
-              Không gian làm việc AI bảo mật theo từng tài khoản: tài liệu và lịch sử trao đổi được cách ly hoàn toàn, hỗ trợ tìm kiếm ngữ nghĩa và trích dẫn nguồn chính xác.
+              Tải tài liệu lên rồi đặt câu hỏi. Câu trả lời dựa trên nội dung tài liệu và ghi rõ trang hoặc slide được trích dẫn. Mỗi tài khoản chỉ thấy tài liệu và lịch sử hỏi đáp của chính mình.
             </p>
           </div>
 
           {/* 3-Step Workflow Guide */}
-          <div className="space-y-3 pt-1">
+          <div className="space-y-3 pt-1 order-last lg:order-none">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Quy trình thao tác 3 bước
+              Cách dùng
             </div>
             {steps.map((s) => (
               <div
@@ -467,7 +467,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                    <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                       {s.step}
                     </span>
                     <h3 className="text-xs font-semibold text-slate-100">{s.title}</h3>

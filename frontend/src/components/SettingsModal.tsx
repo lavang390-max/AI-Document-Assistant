@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeKey, backdropDismiss } from '../useDismiss';
 import {
   X,
   Server,
@@ -23,6 +24,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onRefreshStatus,
 }) => {
+  useEscapeKey(onClose);
   const [error, setError] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<GeminiTestResult | null>(null);
@@ -43,8 +45,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in" {...backdropDismiss(onClose)}>
+      <div role="dialog" aria-modal="true" className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center gap-3">
@@ -52,7 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Server className="w-5 h-5 text-indigo-400" />
             </div>
             <div>
-              <h2 className="font-bold text-white text-base">Thông Tin Hệ Thống & AI</h2>
+              <h2 className="font-bold text-white text-base">Thông tin hệ thống & AI</h2>
               <p className="text-xs text-slate-400">Trạng thái Google Gemini AI và máy chủ Spring Boot</p>
             </div>
           </div>
@@ -81,7 +83,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Sparkles className="w-4 h-4 text-indigo-400" />
                 <span>Trợ lý AI xử lý tài liệu</span>
               </div>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${systemStatus?.geminiConfigured ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${systemStatus?.geminiConfigured ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>
                 {systemStatus?.geminiConfigured ? 'ĐANG HOẠT ĐỘNG' : 'OFFLINE'}
               </span>
             </div>

@@ -4,6 +4,8 @@ export interface User {
   fullName: string;
   email?: string;
   role: string;
+  /** Tài khoản quản trị còn dùng mật khẩu mặc định */
+  passwordChangeRequired?: boolean;
 }
 
 export interface AuthResponse {
@@ -13,6 +15,7 @@ export interface AuthResponse {
   fullName: string;
   email?: string;
   role: string;
+  passwordChangeRequired?: boolean;
 }
 
 export interface DocumentMetadata {
@@ -60,6 +63,8 @@ export interface ChatMessage {
   isStreaming?: boolean;
   modelUsed?: string;
   mode?: ChatMode;
+  /** Thông báo trạng thái tạm thời khi đang stream (vd: đang chuyển sang model dự phòng); không lưu vào lịch sử */
+  statusNote?: string;
 }
 
 export interface Conversation {
@@ -91,6 +96,10 @@ export interface GeminiTestResult {
   latencyMs?: number;
   reply?: string;
   message: string;
+  /** Model thực sự đã trả lời bài kiểm tra (có thể là model dự phòng) */
+  modelUsed?: string;
+  /** true khi model chính lỗi nhưng model dự phòng hoạt động */
+  degraded?: boolean;
 }
 
 // ======================= ADMIN =======================
@@ -117,6 +126,8 @@ export interface AdminStats {
     temperature: number;
     topK: number;
     apiKeyMasked: string;
+    /** Model đang tạm bị bỏ qua do quá tải -> số giây còn lại */
+    coolingDownModels?: Record<string, number>;
   };
   serverTime: string;
 }
@@ -144,7 +155,6 @@ export interface AdminDocument {
   pageCount: number;
   uploadDate?: string;
   status: string;
-  summary?: string;
   ownerId?: string;
   ownerUsername: string;
   ownerFullName?: string;
