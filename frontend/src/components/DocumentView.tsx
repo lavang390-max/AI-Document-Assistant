@@ -146,7 +146,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
       case 'DOC':
         return {
           icon: <FileText className="w-5 h-5 text-blue-400" />,
-          bg: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+          bg: 'bg-white/5 text-slate-200 border-white/20',
         };
       case 'PPTX':
       case 'PPT':
@@ -207,7 +207,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs transition-all disabled:opacity-50 flex-shrink-0"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-medium text-xs transition-all disabled:opacity-50 flex-shrink-0"
           >
             {isUploading ? (
               <>
@@ -265,9 +265,9 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
           onClick={() => !isUploading && fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-5 md:p-8 text-center transition-all ${
             isUploading
-              ? 'border-indigo-500/60 bg-indigo-950/20 cursor-wait'
+              ? 'border-white/20 bg-white/10 cursor-wait'
               : isDragging
-              ? 'border-indigo-500 bg-indigo-500/10 scale-[1.01] cursor-pointer'
+              ? 'border-slate-400 bg-white/5 scale-[1.01] cursor-pointer'
               : 'border-slate-700/80 bg-slate-800/20 hover:border-slate-600 hover:bg-slate-800/40 cursor-pointer'
           }`}
         >
@@ -300,7 +300,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                         done
                           ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                           : active
-                          ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-200'
+                          ? 'bg-white/5 border-white/20 text-white'
                           : 'bg-slate-900/60 border-slate-800 text-slate-500'
                       }`}
                     >
@@ -349,7 +349,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm tên tài liệu..."
-                    className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-48"
+                    className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-400 w-48"
                   />
                 </div>
                 <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-xl p-1 text-[11px]">
@@ -368,7 +368,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                       onClick={() => setFormatFilter(f.id)}
                       className={`px-2 py-1 rounded-lg transition-colors ${
                         formatFilter === f.id
-                          ? 'bg-indigo-600 text-white font-medium'
+                          ? 'bg-white text-slate-950 font-medium'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -440,7 +440,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
                       <div className="grid grid-cols-2 gap-2 my-3 p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 text-xs">
                         <div>
                           <div className="text-[11px] text-slate-500">Số đoạn (Chunks)</div>
-                          <div className="font-semibold text-indigo-400 font-mono">
+                          <div className="font-semibold text-slate-200 font-mono">
                             {doc.chunkCount} đoạn
                           </div>
                         </div>
@@ -474,7 +474,7 @@ export const DocumentView: React.FC<DocumentViewProps> = ({
 
                       <button
                         onClick={() => onSelectForChat(doc.id)}
-                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-600 text-xs text-white font-medium transition-colors shadow-sm"
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-slate-200 text-xs text-white font-medium transition-colors shadow-sm"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>Hỏi đáp tài liệu này</span>

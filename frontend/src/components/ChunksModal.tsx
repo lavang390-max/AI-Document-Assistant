@@ -70,7 +70,7 @@ export const ChunksModal: React.FC<ChunksModalProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm kiếm nội dung trong các đoạn chunk..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-400"
             />
           </div>
         </div>
@@ -94,7 +94,7 @@ export const ChunksModal: React.FC<ChunksModalProps> = ({
               >
                 <div className="flex items-center justify-between text-slate-400 text-[11px] pb-1 border-b border-slate-800/60">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-indigo-400 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-800/60">
+                    <span className="font-semibold text-slate-200 bg-white/10 px-2 py-0.5 rounded border border-slate-600">
                       Đoạn #{chunk.chunkIndex}
                     </span>
                     <span>•</span>

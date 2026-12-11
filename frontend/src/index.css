@@ -1,16 +1,27 @@
 @import "tailwindcss";
 
-/* Chữ phụ slate-500 mặc định chỉ đạt ~3.7–4.2:1 trên nền tối (dưới chuẩn WCAG AA 4.5:1).
-   Làm sáng nhẹ để vẫn giữ thứ bậc so với slate-400 nhưng đọc rõ trên mọi nền slate-800/900/950. */
+/* Giao diện trắng đen: thang "slate" được thay bằng xám trung tính (không ánh xanh).
+   Màu chỉ còn ở logo, biểu tượng và các trạng thái (thành công / cảnh báo / lỗi).
+   slate-500 được làm sáng hơn mặc định để chữ phụ vẫn đạt chuẩn tương phản WCAG AA (4.5:1). */
 @theme {
-  --color-slate-500: #8190a8;
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f5f5f5;
+  --color-slate-200: #e5e5e5;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #a3a3a3;
+  --color-slate-500: #8c8c8c;
+  --color-slate-600: #525252;
+  --color-slate-700: #404040;
+  --color-slate-800: #262626;
+  --color-slate-900: #171717;
+  --color-slate-950: #0a0a0a;
 }
 
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #0b0f19;
-    color: #f1f5f9;
+    background-color: #0a0a0a;
+    color: #f5f5f5;
     overflow-x: hidden;
   }
   code, pre {
@@ -25,33 +36,33 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(23, 23, 23, 0.6);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.4);
+  background: rgba(115, 115, 115, 0.4);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6);
+  background: rgba(163, 163, 163, 0.6);
 }
 
 /* Glassmorphism Classes */
 .glass-panel {
-  background: rgba(17, 24, 39, 0.75);
+  background: rgba(23, 23, 23, 0.75);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .glass-card {
-  background: rgba(30, 41, 59, 0.65);
+  background: rgba(38, 38, 38, 0.65);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .glass-card:hover {
-  border-color: rgba(99, 102, 241, 0.3);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 /* Animations */
@@ -66,7 +77,7 @@
 
 /* Typography & Markdown styling */
 .prose-dark {
-  color: #e2e8f0;
+  color: #e5e5e5;
   line-height: 1.7;
 }
 
@@ -100,17 +111,17 @@
 }
 
 .prose-dark blockquote {
-  border-left: 3px solid #6366f1;
+  border-left: 3px solid #737373;
   padding-left: 0.75rem;
   font-style: italic;
-  color: #94a3b8;
+  color: #a3a3a3;
   margin: 0.5rem 0;
 }
 
 .prose-dark h1,
 .prose-dark h2,
 .prose-dark h3 {
-  color: #f8fafc;
+  color: #fafafa;
   font-weight: 700;
   margin-top: 0.85rem;
   margin-bottom: 0.4rem;
@@ -121,17 +132,17 @@
 .prose-dark h3 { font-size: 0.925rem; }
 
 .prose-dark code {
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(71, 85, 105, 0.5);
+  background: rgba(23, 23, 23, 0.85);
+  border: 1px solid rgba(82, 82, 82, 0.5);
   border-radius: 0.35rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.82em;
-  color: #a5b4fc;
+  color: #f5f5f5;
 }
 
 .prose-dark pre {
-  background: rgba(2, 6, 23, 0.9);
-  border: 1px solid rgba(51, 65, 85, 0.7);
+  background: rgba(10, 10, 10, 0.9);
+  border: 1px solid rgba(64, 64, 64, 0.7);
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
   overflow-x: auto;
@@ -142,7 +153,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  color: #e2e8f0;
+  color: #e5e5e5;
 }
 
 .prose-dark table {
@@ -156,18 +167,18 @@
 
 .prose-dark th,
 .prose-dark td {
-  border: 1px solid rgba(71, 85, 105, 0.6);
+  border: 1px solid rgba(82, 82, 82, 0.6);
   padding: 0.5rem 0.7rem;
   text-align: left;
   vertical-align: top;
 }
 
 .prose-dark th {
-  background: rgba(79, 70, 229, 0.22);
-  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fafafa;
   font-weight: 600;
 }
 
 .prose-dark tr:nth-child(even) td {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(23, 23, 23, 0.45);
 }

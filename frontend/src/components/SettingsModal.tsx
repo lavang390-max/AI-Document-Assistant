@@ -116,7 +116,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   href="http://localhost:8080/swagger-ui.html"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-indigo-400 hover:underline"
+                  className="text-slate-200 hover:underline"
                 >
                   /swagger-ui.html
                 </a>
@@ -158,7 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={handleTestConnection}
               disabled={isTesting}
-              className="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/10 border border-white/20 text-white text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
             >
               {isTesting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

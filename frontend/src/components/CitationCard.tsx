@@ -20,14 +20,14 @@ export const CitationCard: React.FC<CitationCardProps> = ({ citation }) => {
         className="w-full px-3 py-2 flex items-center justify-between text-left gap-2"
       >
         <div className="flex items-center gap-2 truncate">
-          <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold flex items-center justify-center text-[11px] flex-shrink-0">
+          <span className="w-5 h-5 rounded-full bg-white/10 text-white border border-white/20 font-bold flex items-center justify-center text-[11px] flex-shrink-0">
             {citation.citationNumber}
           </span>
           <FileText className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           <span className="font-medium text-slate-200 truncate" title={citation.documentName}>
             {citation.documentName}
           </span>
-          <span className="text-[11px] text-indigo-400 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50 flex-shrink-0">
+          <span className="text-[11px] text-slate-200 bg-white/10 px-1.5 py-0.5 rounded border border-slate-600 flex-shrink-0">
             {pageUnitOf(citation.documentName).label} {citation.pageNumber}
           </span>
         </div>

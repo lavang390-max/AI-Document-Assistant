@@ -173,7 +173,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onClick={() => switchTab('login')}
             className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
               tab === 'login'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-white text-slate-950 shadow-sm'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -186,7 +186,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             onClick={() => switchTab('register')}
             className={`py-2.5 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
               tab === 'register'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-white text-slate-950 shadow-sm'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -220,7 +220,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Ví dụ: Nguyễn Văn An"
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-400 disabled:opacity-60"
                 />
               </div>
             </div>
@@ -237,7 +237,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="email@domain.com"
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-60"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-400 disabled:opacity-60"
                 />
               </div>
             </div>
@@ -258,7 +258,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder={tab === 'register' ? '3-30 ký tự (chữ, số, . _ -)' : 'Nhập tên đăng nhập'}
-              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono disabled:opacity-60"
+              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-400 font-mono disabled:opacity-60"
             />
           </div>
         </div>
@@ -277,7 +277,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={tab === 'register' ? 'Tối thiểu 6 ký tự' : 'Nhập mật khẩu'}
-              className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono disabled:opacity-60"
+              className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-400 font-mono disabled:opacity-60"
             />
             <button
               type="button"
@@ -323,7 +323,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     ? 'border-rose-500/70 focus:border-rose-500'
                     : passwordsMatch
                     ? 'border-emerald-500/70 focus:border-emerald-500'
-                    : 'border-slate-800 focus:border-indigo-500'
+                    : 'border-slate-800 focus:border-slate-400'
                 }`}
               />
               <button
@@ -350,7 +350,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full mt-2 py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-semibold text-xs transition-all disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {loading ? (
             <>
@@ -372,7 +372,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => switchTab('register')}
-                className="text-indigo-400 hover:text-indigo-300 font-semibold"
+                className="text-slate-200 hover:text-white font-semibold"
               >
                 Đăng ký ngay
               </button>
@@ -383,7 +383,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => switchTab('login')}
-                className="text-indigo-400 hover:text-indigo-300 font-semibold"
+                className="text-slate-200 hover:text-white font-semibold"
               >
                 Đăng nhập
               </button>
@@ -467,7 +467,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                    <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 text-white border border-white/20">
                       {s.step}
                     </span>
                     <h3 className="text-xs font-semibold text-slate-100">{s.title}</h3>

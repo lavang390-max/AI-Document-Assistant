@@ -160,7 +160,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {selectedDoc && (
             <button
               onClick={() => setSelectedDocId('')}
-              className="text-[11px] text-slate-400 hover:text-indigo-300 underline flex-shrink-0"
+              className="text-[11px] text-slate-400 hover:text-white underline flex-shrink-0"
             >
               Hỏi tất cả
             </button>
@@ -174,7 +174,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               key={m.id}
               onClick={() => setCurrentMode(m.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${currentMode === m.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-white text-slate-950 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
                 }`}
               title={m.desc}
@@ -191,7 +191,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           {messages.length > 0 && (
             <button
               onClick={onClearChat}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/10 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
               title="Bắt đầu cuộc trò chuyện mới (cuộc trò chuyện hiện tại vẫn được lưu trong lịch sử)"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -235,7 +235,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   <button
                     type="button"
                     onClick={onGoToDocs}
-                    className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
                   >
                     <FileUp className="w-4 h-4" />
                     <span>Tải tài liệu lên</span>
@@ -254,7 +254,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     <button
                       key={idx}
                       onClick={() => onSendMessage(q, currentMode)}
-                      className="p-3 rounded-xl bg-slate-800/40 hover:bg-indigo-950/40 border border-slate-800 hover:border-indigo-700/50 text-xs text-slate-300 hover:text-indigo-200 transition-all text-left flex items-center justify-between group"
+                      className="p-3 rounded-xl bg-slate-800/40 hover:bg-white/10 border border-slate-800 hover:border-slate-600 text-xs text-slate-300 hover:text-white transition-all text-left flex items-center justify-between group"
                     >
                       <span>{q}</span>
                       <Send className="w-3 h-3 text-slate-500 group-hover:text-indigo-400 transition-colors" />
@@ -280,14 +280,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 {/* Chat Bubble */}
                 <div
                   className={`p-4 rounded-2xl text-sm leading-relaxed select-text ${msg.role === 'user'
-                      ? 'bg-indigo-600 text-white rounded-tr-sm whitespace-pre-wrap'
+                      ? 'bg-white text-slate-950 rounded-tr-sm whitespace-pre-wrap'
                       : 'bg-slate-800/80 text-slate-200 rounded-tl-sm border border-slate-700/60 shadow-md prose-dark'
                     }`}
                 >
                   {msg.role === 'user' ? (
                     msg.content
                   ) : msg.isStreaming && !msg.content ? (
-                    <div className="flex flex-col gap-1.5 text-xs text-indigo-300">
+                    <div className="flex flex-col gap-1.5 text-xs text-white">
                       <span>
                         {msg.citations && msg.citations.length > 0
                           ? `Bước 2/2: Đã tìm thấy ${msg.citations.length} nguồn trích dẫn — Gemini AI đang tổng hợp câu trả lời...`
@@ -304,7 +304,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   )}
 
                   {msg.isStreaming && (
-                    <span className="inline-block w-2 h-4 ml-1 bg-indigo-400 animate-pulse align-middle"></span>
+                    <span className="inline-block w-2 h-4 ml-1 bg-slate-300 animate-pulse align-middle"></span>
                   )}
                 </div>
 
@@ -366,7 +366,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {/* Input Box */}
       <div className="p-3 md:p-4 border-t border-slate-800/80 bg-slate-950/60 flex-shrink-0">
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative">
-          <div className="flex items-end gap-2 bg-slate-900 border border-slate-700/80 rounded-2xl p-2 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all shadow-lg">
+          <div className="flex items-end gap-2 bg-slate-900 border border-slate-700/80 rounded-2xl p-2 focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-white/20 transition-all shadow-lg">
             <textarea
               ref={textareaRef}
               value={input}
@@ -405,7 +405,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white transition-all flex-shrink-0"
+                className="p-2.5 rounded-xl bg-white hover:bg-slate-200 disabled:opacity-40 disabled:hover:bg-white text-slate-950 transition-all flex-shrink-0"
                 title="Gửi câu hỏi"
               >
                 <Send className="w-4 h-4" />
@@ -415,13 +415,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
           <div className="mt-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-2 flex-wrap">
             <span>
-              Đang ở chế độ <span className="text-indigo-400 font-semibold">{modes.find(m => m.id === currentMode)?.label}</span>
+              Đang ở chế độ <span className="text-slate-200 font-semibold">{modes.find(m => m.id === currentMode)?.label}</span>
             </span>
             <span>•</span>
             <button
               type="button"
               onClick={onOpenSettings}
-              className="hover:text-indigo-300 transition-colors inline-flex items-center gap-1"
+              className="hover:text-white transition-colors inline-flex items-center gap-1"
               title="Xem trạng thái hệ thống"
             >
               <span className={`w-1.5 h-1.5 rounded-full ${systemStatus?.geminiConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
@@ -486,7 +486,7 @@ const CitationList: React.FC<{ citations: Citation[]; answer: string; isStreamin
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          className="text-[11px] text-slate-500 hover:text-indigo-300 transition-colors px-1"
+          className="text-[11px] text-slate-500 hover:text-white transition-colors px-1"
         >
           {showAll ? 'Thu gọn, chỉ hiện nguồn được trích dẫn' : `Xem thêm ${hiddenCount} đoạn tham khảo khác`}
         </button>

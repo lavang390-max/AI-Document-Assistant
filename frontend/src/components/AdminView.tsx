@@ -336,7 +336,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                     <div key={d.date} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
                       <span className="text-[11px] text-slate-300 font-mono">{d.count}</span>
                       <div
-                        className={`w-full rounded-t-md ${d.count > 0 ? 'bg-indigo-500' : 'bg-slate-800'} min-h-[3px]`}
+                        className={`w-full rounded-t-md ${d.count > 0 ? 'bg-slate-300' : 'bg-slate-800'} min-h-[3px]`}
                         style={{ height: `${(d.count / maxUpload) * 100}%` }}
                         title={`${d.date}: ${d.count} tài liệu`}
                       />
@@ -358,7 +358,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                       <div key={type} className="flex items-center gap-3 text-xs">
                         <span className="w-12 font-mono text-slate-300">{type}</span>
                         <div className="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(count / maxType) * 100}%` }} />
+                          <div className="h-full rounded-full bg-slate-300" style={{ width: `${(count / maxType) * 100}%` }} />
                         </div>
                         <span className="w-8 text-right font-mono text-slate-400">{count}</span>
                       </div>
@@ -420,7 +420,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                 <button
                   onClick={handleReindex}
                   disabled={isReindexing}
-                  className="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-200 font-medium flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/10 border border-white/20 text-white font-medium flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isReindexing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   <span>{isReindexing ? 'Đang lập chỉ mục lại...' : 'Lập chỉ mục lại vector lỗi'}</span>
@@ -456,7 +456,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                       <tr key={u.id} className="hover:bg-slate-900/50">
                         <td className="px-4 py-2.5">
                           <div className="font-semibold text-slate-200">
-                            {u.fullName} {isSelf && <span className="text-[11px] text-amber-400 font-normal">(bạn)</span>}
+                            {u.fullName} {isSelf && <span className="text-[11px] text-slate-400 font-normal">(bạn)</span>}
                           </div>
                           <div className="text-[11px] text-slate-500 font-mono">
                             @{u.username}
@@ -467,7 +467,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                               u.role === 'ROLE_ADMIN'
-                                ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                                ? 'bg-white/10 text-white border-white/20'
                                 : 'bg-slate-800 text-slate-300 border-slate-700'
                             }`}
                           >
@@ -499,7 +499,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                                     setNewPassword('');
                                     setPasswordTarget(u);
                                   }}
-                                  className="hover:text-indigo-300 hover:bg-indigo-500/10"
+                                  className="hover:text-white hover:bg-white/5"
                                 >
                                   <KeyRound className="w-3.5 h-3.5" />
                                 </IconButton>
@@ -609,7 +609,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                     list="admin-model-presets"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500 font-mono"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-slate-400 font-mono"
                   />
                   <datalist id="admin-model-presets">
                     {MODEL_PRESETS.map((m) => (
@@ -622,7 +622,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                   <select
                     value={thinkingLevel}
                     onChange={(e) => setThinkingLevel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-slate-400"
                   >
                     {THINKING_LEVELS.map((l) => (
                       <option key={l} value={l}>
@@ -651,7 +651,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
               <button
                 onClick={handleSaveModel}
                 disabled={isSavingModel || !model.trim()}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isSavingModel ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 <span>Lưu cấu hình model</span>
@@ -671,7 +671,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Dán API Key mới để thay thế key hiện tại"
                 autoComplete="off"
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-amber-500 font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-slate-400 font-mono"
               />
               <p className="text-[11px] text-slate-500">
                 Key được lưu ở máy chủ trong <span className="font-mono">backend/data/runtime-config.json</span> (đã được .gitignore bỏ qua) và có hiệu lực ngay, không cần khởi động lại.
@@ -680,7 +680,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
                 <button
                   onClick={handleSaveKey}
                   disabled={isSavingKey || !apiKey.trim()}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isSavingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   <span>Lưu API Key</span>
@@ -764,7 +764,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
             placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
             autoComplete="new-password"
             autoFocus
-            className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-indigo-500"
+            className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-slate-400"
           />
           <div className="flex justify-end gap-2 pt-2">
             <button onClick={() => setPasswordTarget(null)} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs">
@@ -773,7 +773,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
             <button
               onClick={handleResetPassword}
               disabled={newPassword.length < 6}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold disabled:opacity-50"
             >
               Đặt lại mật khẩu
             </button>
@@ -785,9 +785,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUser, tab, onToast,
 };
 
 const COLOR_CLASSES: Record<string, string> = {
-  indigo: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
+  indigo: 'text-slate-200 bg-white/5 border-white/20',
   emerald: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
-  purple: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
+  purple: 'text-slate-200 bg-white/5 border-white/20',
   amber: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
 };
 
@@ -816,7 +816,7 @@ const SearchBox: React.FC<{ value: string; onChange: (v: string) => void; placeh
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500/60"
+      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-slate-400"
     />
   </div>
 );
